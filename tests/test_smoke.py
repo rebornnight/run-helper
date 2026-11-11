@@ -187,3 +187,50 @@ def test_clear_all_runs():
     assert app.test_client().get('/api/runs').get_json()['runs'] == []
 
 
+# ── 乐跑判定规则：配速下限 + 时间窗口不能重叠 ───────────────────────
+
+def test_pace_floor_is_six_minutes_per_km():
+    # 低于 6 分/公里会被乐跑判「跑步时间异常」
+    import runner
+    assert runner.PACE_MIN_S >= 360
+    assert runner.PACE_MAX_S >= runner.PACE_MIN_S
+
+
+def test_finalize_record_pace_within_range():
+    import runner
+    rec = runner._finalize_record({'distance': 2.3, 'used_time': 1})
+    pace = rec['used_time'] / rec['distance']
+    assert runner.PACE_MIN_S <= pace <= runner.PACE_MAX_S
+
+
+def _fake_records(monkeypatch, items):
+    import runner
+    monkeypatch.setattr(runner, 'api_call',
+                        lambda ep, cfg, extra=None: {'status': 1, 'data': {'list': items}})
+
+
+def test_check_time_conflict_detects_overlap(monkeypatch):
+    import runner
+    _fake_records(monkeypatch, [{'id': 'X1', 'start_time': '1000', 'end_time': '2000'}])
+    # now=5000, used=300, 偏移 180 → 起点 4520 > 2000，不重叠
+    assert runner._check_time_conflict({}, 300, now=5000) == (None, 0)
+    # now=2300, used=300 → 起点 1820 < 2000，重叠
+    conflict, wait = runner._check_time_conflict({}, 300, now=2300)
+    assert conflict['id'] == 'X1'
+    assert wait == 2000 - 1820
+
+
+def test_check_time_conflict_ignores_bad_records(monkeypatch):
+    import runner
+    _fake_records(monkeypatch, [{'id': 'X1', 'start_time': '0', 'end_time': '0'}])
+    assert runner._check_time_conflict({}, 300, now=2300) == (None, 0)
+
+
+def test_conflict_message_mentions_wait(monkeypatch):
+    import runner
+    _fake_records(monkeypatch, [{'id': 'X1', 'start_time': '1000', 'end_time': '2000'}])
+    conflict, wait = runner._check_time_conflict({}, 300, now=2300)
+    msg = runner._conflict_message(conflict, wait)
+    assert '时间重叠' in msg and '分钟' in msg
+
+

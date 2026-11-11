@@ -141,13 +141,14 @@ def _gen_step_info(used_time_s):
     return {'interval': interval, 'list': steps}
 
 
-# 配速随机范围：每公里 5~7 分钟（300~420 秒/公里）
-PACE_MIN_S = 300
+# 配速随机范围：每公里 6~7 分钟（360~420 秒/公里）
+# 下限不能低于 6 分钟/公里，否则乐跑会把「跑太快」判为「跑步时间异常」。
+PACE_MIN_S = 360
 PACE_MAX_S = 420
 
 
 def _finalize_record(rec):
-    """随机化本次跑步配速（每公里 5~7 分钟），距离/路线等复刻原记录。
+    """随机化本次跑步配速（每公里 6~7 分钟），距离/路线等复刻原记录。
 
     总时长 = 距离 × 配速；无论来源是缓存还是 all_records.json，
     最终用时都以本函数为准（缓存旧值直接覆盖）。
@@ -316,6 +317,46 @@ def _normalize_record_status(status, reason):
     return status
 
 
+# ── 时间窗口冲突检查 ────────────────────────────────────────────────────────
+# 乐跑会把「与已有记录时间重叠」的提交判为「跑步时间异常」，
+# 因此提交前先查最近记录，发现重叠就直接拦下，避免白白消耗提交次数。
+
+_START_OFFSET_S = 180     # start_time 相对「现在」的固定提前量（与构造逻辑一致）
+
+
+def _conflicting_record(config, start_t, end_t):
+    """查询最近记录，返回与 [start_t, end_t] 重叠的那条；查不到或出错返回 None。"""
+    try:
+        r = api_call('WpRun/getTermRunRecord', config, {'page': 1, 'size': 50})
+        if r.get('status') != 1:
+            return None
+        for x in ((r.get('data') or {}).get('list') or []):
+            st = int(x.get('start_time') or 0)
+            et = int(x.get('end_time') or 0)
+            if st and et and start_t < et and end_t > st:
+                return {'id': x.get('id'), 'start': st, 'end': et}
+    except Exception:
+        return None
+    return None
+
+
+def _check_time_conflict(config, used_time_s, now=None):
+    """检查本次跑步的时间窗是否与已有记录重叠，返回 (conflict, wait_seconds)。"""
+    now = int(now or time.time())
+    start_t = now - used_time_s - _START_OFFSET_S
+    conflict = _conflicting_record(config, start_t, now)
+    if not conflict:
+        return None, 0
+    return conflict, max(1, conflict['end'] - start_t)
+
+
+def _conflict_message(conflict, wait_s):
+    when = time.strftime('%H:%M:%S', time.localtime(conflict['end']))
+    minutes = max(1, (int(wait_s) + 59) // 60)
+    return (f'与已有记录（{conflict["id"]}）时间重叠：它结束于 {when}，'
+            f'请等待约 {minutes} 分钟后再提交，否则乐跑会判为「跑步时间异常」')
+
+
 def submit_run(config, route_name='first_field', pre_record=None):
     """执行一次跑步提交。route_name 指定路线（ROUTES 中的 key），pre_record 为预选的记录（跳过随机选取）。
     返回 {status, record_id, distance, reason, raw}"""
@@ -323,7 +364,22 @@ def submit_run(config, route_name='first_field', pre_record=None):
     if not route:
         return {'status': 0, 'error': f'无效路线: {route_name}'}
 
-    # 1. OSS 轨迹上传（使用路线对应的轨迹模板）
+    # 1. 使用预选记录（或随机选取一条历史记录作参考）
+    rec = pre_record or pick_record()
+    if not rec:
+        return {'status': 0, 'error': '无有效记录可供参考'}
+    game_id = route['game_id']
+    dist_km = rec['distance']
+    used_time_s = rec['used_time']
+    step_info = rec['step_info']
+    step_num = rec['step_num']
+
+    # 2. 时间窗口冲突检查：与已有记录重叠时乐跑会判「跑步时间异常」
+    conflict, wait_s = _check_time_conflict(config, used_time_s)
+    if conflict:
+        return {'status': 0, 'error': _conflict_message(conflict, wait_s)}
+
+    # 3. OSS 轨迹上传（使用路线对应的轨迹模板）
     oss_template = _load_json(route['template'])
     fresh_oss = []
     for pt in oss_template:
@@ -343,17 +399,7 @@ def submit_run(config, route_name='first_field', pre_record=None):
     if not rf:
         return {'status': 0, 'error': 'OSS 上传失败'}
 
-    # 2. 使用预选记录（或随机选取一条历史记录作参考）
-    rec = pre_record or pick_record()
-    if not rec:
-        return {'status': 0, 'error': '无有效记录可供参考'}
-    game_id = route['game_id']
-    dist_km = rec['distance']
-    used_time_s = rec['used_time']
-    step_info = rec['step_info']
-    step_num = rec['step_num']
-
-    # 3. 构造打卡点日志（按总距离比例分布全程，防短时跑步产生未来时间戳）
+    # 4. 构造打卡点日志（按总距离比例分布全程，防短时跑步产生未来时间戳）
     dt_now = int(time.time())
     start_t = dt_now - used_time_s - 180
     cp_list = route['checkpoints']
@@ -576,6 +622,11 @@ def submit_using_record(config, record_id, route_name='first_field'):
     used_time_s = int(float(d.get('time', 0)))
     if used_time_s <= 0:
         return {'status': 0, 'error': '无效的用时数据'}
+
+    # 5.1 时间窗口冲突检查（与已有记录重叠会被判「跑步时间异常」）
+    conflict, wait_s = _check_time_conflict(config, used_time_s)
+    if conflict:
+        return {'status': 0, 'error': _conflict_message(conflict, wait_s)}
 
     # 生成 step_info
     step_info = _gen_step_info(used_time_s)
