@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { runStatusOf } from '../utils/api.jsx';
 
-export default function RunHistory({ runs, heightClass = 'h-[26rem]' }) {
+export default function RunHistory({ runs, heightClass = 'h-[26rem]', onDelete, deletingId = null }) {
   const wrapperRef = useRef(null);
 
   useEffect(() => {
@@ -64,10 +64,29 @@ export default function RunHistory({ runs, heightClass = 'h-[26rem]' }) {
                   <p className="text-sm text-neutral-500 mt-1 truncate">{run.reason}</p>
                 )}
               </div>
-              <div className="text-right shrink-0">
+              <div className="text-right shrink-0 flex items-center gap-3">
                 <p className="text-sm text-neutral-400 tabular-nums whitespace-nowrap">
                   {new Date(run.created_at * 1000).toLocaleString('zh-CN')}
                 </p>
+                {onDelete && (
+                  <button
+                    onClick={() => onDelete(run)}
+                    disabled={deletingId === run.id}
+                    title="删除这条记录"
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-300 hover:text-red-500 hover:bg-red-50 disabled:opacity-40 transition opacity-0 group-hover:opacity-100 focus:opacity-100"
+                  >
+                    {deletingId === run.id ? (
+                      <div className="w-3.5 h-3.5 border-2 border-neutral-300 border-t-neutral-500 rounded-full animate-spin" />
+                    ) : (
+                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
+                        <path d="M10 11v6M14 11v6" />
+                        <path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2" />
+                      </svg>
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </div>

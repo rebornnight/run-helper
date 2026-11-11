@@ -93,6 +93,22 @@ def delete_config():
         conn.execute('DELETE FROM config WHERE id = 1')
 
 
+def update_config(patch):
+    """按字段更新现有配置（只覆盖 patch 里出现的键，其余保持不变）。
+
+    返回更新后的配置；未配置时返回 None。
+    """
+    cfg = get_config()
+    if not cfg:
+        return None
+    for k, v in (patch or {}).items():
+        if v is None:
+            continue
+        cfg[k] = v
+    save_config(cfg)
+    return get_config()
+
+
 # ── 提交记录 ──────────────────────────────────────────────────────────────
 
 def log_run(record_id, status, distance, reason, config_snapshot):
@@ -112,3 +128,17 @@ def get_runs(limit=50):
             'SELECT * FROM run_logs ORDER BY id DESC LIMIT ?', (int(limit),)
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def delete_run(run_id):
+    """删除单条提交记录，返回是否真的删掉了一条。"""
+    with _lock, _db() as conn:
+        cur = conn.execute('DELETE FROM run_logs WHERE id = ?', (int(run_id),))
+        return cur.rowcount > 0
+
+
+def clear_runs():
+    """清空全部提交记录，返回删除条数。"""
+    with _lock, _db() as conn:
+        cur = conn.execute('DELETE FROM run_logs')
+        return cur.rowcount

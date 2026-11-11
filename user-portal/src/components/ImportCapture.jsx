@@ -59,11 +59,18 @@ export default function ImportCapture({ savedConfig: propSavedConfig = null, onS
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [revoking, setRevoking] = useState(false);
 
+  // 编辑配置
+  const [showEdit, setShowEdit] = useState(false);
+  const [editForm, setEditForm] = useState({});
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState('');
+
   const captureRef = useRef(null);
   const pendingRef = useRef(null);
   const savedConfigRef = useRef(null);
   const { cardRef: overwriteCardRef, animateOut: overwriteAnimateOut } = usePopupAnimation(showOverwrite && pending && savedConfig);
   const { cardRef: revokeCardRef, animateOut: revokeAnimateOut } = usePopupAnimation(confirmRevoke && savedConfig);
+  const { backdropRef: editBackdropRef, cardRef: editCardRef, animateOut: editAnimateOut } = usePopupAnimation(showEdit);
 
   // 页面入口卡片 stagger（与 RunsPage 完全一致的动画模式）
   useEffect(() => {
@@ -186,6 +193,41 @@ export default function ImportCapture({ savedConfig: propSavedConfig = null, onS
     }
   };
 
+  // ── 编辑配置 ──
+  const openEdit = () => {
+    setEditForm({
+      uid: savedConfig?.uid ?? '',
+      token: '',                       // 留空 = 不修改
+      school_id: savedConfig?.school_id ?? '',
+      term_id: savedConfig?.term_id ?? '',
+      student_num: savedConfig?.student_num ?? '',
+      class_id: String(savedConfig?.class_id ?? 0),
+      card_id: savedConfig?.card_id ?? '',
+    });
+    setEditError('');
+    setShowEdit(true);
+  };
+
+  const handleSaveEdit = async () => {
+    setSavingEdit(true);
+    setEditError('');
+    try {
+      const res = await apiPost('/capture/config', editForm);
+      if (res.error) {
+        setEditError(res.error);
+        return;
+      }
+      setSavedConfig(res.config);
+      onSaveConfig?.(res.config);
+      editAnimateOut(() => setShowEdit(false));
+      showMsg('配置已更新', 'success');
+    } catch (e) {
+      setEditError(e.message || '保存失败');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   return (
     <div ref={captureRef}>
       <div className="capture-card opacity-0 mb-8">
@@ -206,7 +248,13 @@ export default function ImportCapture({ savedConfig: propSavedConfig = null, onS
             <span className="text-sm font-medium text-green-700">已保存的环境配置</span>
           </div>
           <ConfigDisplay config={savedConfig} label="当前配置" />
-          <div className="mt-4 pt-4 border-t border-neutral-100 flex justify-end">
+          <div className="mt-4 pt-4 border-t border-neutral-100 flex justify-end gap-2">
+            <button
+              onClick={openEdit}
+              className="px-5 py-2 rounded-xl border border-neutral-200 text-sm text-neutral-700 font-medium hover:bg-neutral-50 transition active:scale-[0.97]"
+            >
+              编辑配置
+            </button>
             <button
               onClick={() => setConfirmRevoke(true)}
               className="px-5 py-2 rounded-xl border border-red-200 text-sm text-red-500 font-medium hover:bg-red-50 hover:border-red-300 transition active:scale-[0.97]"
@@ -367,6 +415,78 @@ export default function ImportCapture({ savedConfig: propSavedConfig = null, onS
                     处理中...
                   </>
                 ) : '确认删除'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 编辑配置弹窗 */}
+      {showEdit && savedConfig && (
+        <div
+          ref={editBackdropRef}
+          onClick={() => editAnimateOut(() => setShowEdit(false))}
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+        >
+          <div
+            ref={editCardRef}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+          >
+            <div className="px-6 py-4 border-b border-neutral-100 shrink-0">
+              <h3 className="text-base font-semibold text-neutral-900">编辑配置</h3>
+              <p className="text-xs text-neutral-400 mt-1">留空的字段表示不修改</p>
+            </div>
+
+            <div className="px-6 py-4 space-y-3 overflow-y-auto">
+              {[
+                ['uid', '用户ID', 'text'],
+                ['token', 'Token', 'password'],
+                ['school_id', '学校ID', 'text'],
+                ['term_id', '学期ID', 'text'],
+                ['student_num', '学号', 'text'],
+                ['class_id', '班级ID', 'number'],
+                ['card_id', '校园卡ID', 'text'],
+              ].map(([key, label, type]) => (
+                <div key={key}>
+                  <label className="block text-xs font-medium text-neutral-500 mb-1">{label}</label>
+                  <input
+                    type={type}
+                    value={editForm[key] ?? ''}
+                    onChange={(e) => setEditForm((f) => ({ ...f, [key]: e.target.value }))}
+                    placeholder={
+                      key === 'token'
+                        ? `留空则不修改（当前 ${savedConfig?.token || '未设置'}）`
+                        : ''
+                    }
+                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-neutral-200 bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-900/15 focus:border-neutral-400 transition placeholder:text-neutral-300"
+                  />
+                </div>
+              ))}
+              {editError && (
+                <p className="text-sm text-red-500 pt-1">{editError}</p>
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-neutral-100 bg-neutral-50/50 shrink-0">
+              <button
+                onClick={() => editAnimateOut(() => setShowEdit(false))}
+                disabled={savingEdit}
+                className="px-5 py-2 rounded-xl border border-neutral-200 text-sm text-neutral-600 font-medium hover:bg-white transition"
+              >
+                取消
+              </button>
+              <button
+                onClick={handleSaveEdit}
+                disabled={savingEdit}
+                className="px-6 py-2 rounded-xl bg-neutral-900 text-white text-sm font-semibold hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.97] flex items-center gap-2"
+              >
+                {savingEdit ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                    保存中...
+                  </>
+                ) : '保存'}
               </button>
             </div>
           </div>

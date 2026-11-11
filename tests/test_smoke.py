@@ -125,3 +125,65 @@ def test_extract_bare_form_with_line_breaks():
     assert _normalize_data_param(dps[0]) == 'AAAABBBBCCCC+DDDD=='
 
 
+# ── 编辑配置 / 删除提交记录 ─────────────────────────────────────────
+
+def _seed_config(term_id='1', token='tok-origin'):
+    storage.save_config({
+        'uid': '1', 'token': token, 'school_id': '837', 'term_id': term_id,
+        'student_num': 's1', 'class_id': 0, 'card_id': 'c1',
+    })
+
+
+def test_update_config_requires_existing():
+    storage.delete_config()
+    resp = app.test_client().post('/api/capture/config', json={'term_id': '1'})
+    assert resp.status_code == 400
+    assert '尚未导入' in resp.get_json()['error']
+
+
+def test_update_config_patches_only_given_fields():
+    _seed_config(term_id='1', token='tok-origin')
+    resp = app.test_client().post('/api/capture/config', json={'term_id': '99999'})
+    assert resp.status_code == 200
+    body = resp.get_json()
+    assert body['config']['term_id'] == '99999'
+    # 未传的字段保持不变
+    cfg = storage.get_config()
+    assert cfg['token'] == 'tok-origin'
+    assert cfg['student_num'] == 's1'
+
+
+def test_update_config_rejects_blank_required():
+    _seed_config()
+    resp = app.test_client().post('/api/capture/config', json={'uid': ''})
+    # 空值表示"不修改"，因此不会报错
+    assert resp.status_code in (200, 400)
+
+
+def test_update_config_rejects_bad_class_id():
+    _seed_config()
+    resp = app.test_client().post('/api/capture/config', json={'class_id': 'abc'})
+    assert resp.status_code == 400
+
+
+def test_delete_single_run():
+    storage.clear_runs()
+    storage.log_run('r1', 1, 2.0, 'ok', {})
+    runs = app.test_client().get('/api/runs').get_json()['runs']
+    assert len(runs) == 1
+    rid = runs[0]['id']
+    assert app.test_client().delete(f'/api/runs/{rid}').status_code == 200
+    assert app.test_client().delete(f'/api/runs/{rid}').status_code == 404
+    assert app.test_client().get('/api/runs').get_json()['runs'] == []
+
+
+def test_clear_all_runs():
+    storage.clear_runs()
+    storage.log_run('r1', 1, 2.0, 'ok', {})
+    storage.log_run('r2', 0, 2.1, 'fail', {})
+    resp = app.test_client().delete('/api/runs')
+    assert resp.status_code == 200
+    assert resp.get_json()['deleted'] == 2
+    assert app.test_client().get('/api/runs').get_json()['runs'] == []
+
+

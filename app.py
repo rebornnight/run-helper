@@ -221,6 +221,22 @@ def handle_runs():
     return jsonify({'runs': storage.get_runs(min(max(limit, 1), 200))})
 
 
+@app.route('/api/runs', methods=['DELETE'])
+def handle_runs_clear():
+    """清空全部提交记录。"""
+    n = storage.clear_runs()
+    return jsonify({'status': 'ok', 'deleted': n})
+
+
+@app.route('/api/runs/<int:run_id>', methods=['DELETE'])
+def handle_run_delete(run_id):
+    """删除单条提交记录。"""
+    ok = storage.delete_run(run_id)
+    if not ok:
+        return jsonify({'error': '记录不存在'}), 404
+    return jsonify({'status': 'ok', 'deleted': 1})
+
+
 # ═════════════════ 抓包配置 ═════════════════
 
 @app.route('/api/capture/config', methods=['GET'])
@@ -235,6 +251,52 @@ def handle_capture_get_config():
 def handle_capture_delete_config():
     storage.delete_config()
     return jsonify({'status': 'ok', 'message': '已清除'})
+
+
+@app.route('/api/capture/config', methods=['POST'])
+@rate_limit(20, 60)
+def handle_capture_update_config():
+    """手动编辑已保存的配置：只更新传入的字段，空值表示不修改。"""
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict) or not body:
+        return jsonify({'error': '缺少请求体'}), 400
+
+    cur = _config()
+    if not cur:
+        return jsonify({'error': '尚未导入配置，请先导入抓包'}), 400
+
+    allowed = ('uid', 'token', 'school_id', 'term_id', 'student_num', 'class_id', 'card_id')
+    patch = {}
+    for key in allowed:
+        if key not in body:
+            continue
+        val = body[key]
+        if val is None:
+            continue
+        val = str(val).strip()
+        if val == '':
+            continue
+        if key == 'class_id':
+            try:
+                patch[key] = int(float(val))
+            except (TypeError, ValueError):
+                return jsonify({'error': 'class_id 必须是数字'}), 400
+        else:
+            patch[key] = val
+
+    if not patch:
+        return jsonify({'error': '没有需要更新的字段'}), 400
+
+    merged = dict(cur)
+    merged.update(patch)
+    missing = [k for k in _REQUIRED_FIELDS if not merged.get(k)]
+    if missing:
+        return jsonify({'error': '以下字段不能为空：' + '、'.join(missing)}), 400
+
+    updated = storage.update_config(patch)
+    if updated is None:
+        return jsonify({'error': '保存失败'}), 500
+    return jsonify({'status': 'ok', 'config': _mask_token(updated)})
 
 
 def _pick_capture_candidate(candidates):

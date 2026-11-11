@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import gsap from 'gsap';
 import { useOutletContext, useNavigate } from 'react-router-dom';
-import { showMsg, apiPost } from '../utils/api.jsx';
+import { showMsg, apiPost, apiDelete } from '../utils/api.jsx';
 import { usePopupAnimation } from '../utils/animations';
 import RunHistory from '../components/RunHistory';
 
@@ -142,6 +142,42 @@ export default function RunsPage() {
       setConfirmRecord(null);
       if (id) handleSubmitRecord(id);
     });
+  };
+
+  // ── 删除提交记录 ──
+  const [deletingId, setDeletingId] = useState(null);
+  const [clearing, setClearing] = useState(false);
+
+  const handleDeleteRun = async (run) => {
+    if (!window.confirm('确定删除这条提交记录？')) return;
+    setDeletingId(run.id);
+    try {
+      await apiDelete(`/runs/${run.id}`);
+      showMsg('已删除该记录', 'success');
+      fetchAll();
+    } catch (e) {
+      showMsg('删除失败: ' + (e.message || '未知错误'), 'error');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleClearRuns = async () => {
+    if (!runs.length) {
+      showMsg('没有可清空的记录', 'error');
+      return;
+    }
+    if (!window.confirm(`确定清空全部 ${runs.length} 条提交记录？此操作不可撤销。`)) return;
+    setClearing(true);
+    try {
+      const res = await apiDelete('/runs');
+      showMsg(`已清空 ${res.deleted ?? 0} 条记录`, 'success');
+      fetchAll();
+    } catch (e) {
+      showMsg('清空失败: ' + (e.message || '未知错误'), 'error');
+    } finally {
+      setClearing(false);
+    }
   };
 
   return (
@@ -410,12 +446,26 @@ export default function RunsPage() {
       )}
 
       {/* 跑步记录 */}
-      <div className="mb-6 runs-card opacity-0">
-        <h2 className="text-heading text-neutral-900">跑步记录</h2>
-        <p className="text-sm text-neutral-400 mt-1">最近 {runs.length} 条记录</p>
+      <div className="mb-6 runs-card opacity-0 flex items-end justify-between gap-4">
+        <div>
+          <h2 className="text-heading text-neutral-900">跑步记录</h2>
+          <p className="text-sm text-neutral-400 mt-1">最近 {runs.length} 条记录</p>
+        </div>
+        <button
+          onClick={handleClearRuns}
+          disabled={clearing || runs.length === 0}
+          className="px-4 py-2 rounded-xl border border-neutral-200 text-sm text-neutral-500 font-medium hover:text-red-500 hover:border-red-200 hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.97] shrink-0 flex items-center gap-2"
+        >
+          {clearing ? (
+            <>
+              <div className="w-4 h-4 border-2 border-neutral-300 border-t-neutral-500 rounded-full animate-spin" />
+              清空中...
+            </>
+          ) : '清空记录'}
+        </button>
       </div>
       <div className="runs-card opacity-0">
-        <RunHistory runs={runs} />
+        <RunHistory runs={runs} onDelete={handleDeleteRun} deletingId={deletingId} />
       </div>
     </div>
   );
