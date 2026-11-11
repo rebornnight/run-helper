@@ -138,14 +138,37 @@ def _extract_all_data_from_curl(text):
             r"--(?:data-urlencode|data|data-raw|data-binary)\s+data=(\S+)", text))
 
     if not results:
+        # 兜底：裸表单形式 ostype=5&data=xxxx（没有 curl 的 --data-urlencode 包装）
+        # 允许中间有空格（复制时被换行打断），后续由 _normalize_data_param 清洗
+        results.extend(re.findall(r"(?:^|[&?])data=([^&]+)", text))
+
+    if not results:
         return []
     from urllib.parse import unquote
     return [unquote(m) for m in results]
 
 
+def _normalize_data_param(data_param):
+    """清洗粘贴进来的 data 参数。
+
+    用户从抓包工具复制时经常被换行/空格打断（例如 '...A%3D% 3D'），
+    这里统一去掉所有空白再做 URL 解码，避免 base64 解码失败。
+    """
+    if not data_param:
+        return ''
+    s = re.sub(r'\s+', '', str(data_param))
+    if '%' in s:
+        from urllib.parse import unquote
+        s = unquote(s)
+    return s
+
+
 def _try_extract(data_param):
     """解密 data 参数并提取配置字段；失败返回 None。"""
     from crypto_util import try_decrypt
+    data_param = _normalize_data_param(data_param)
+    if not data_param:
+        return None
     decrypted = try_decrypt(data_param)
     if not decrypted:
         return None

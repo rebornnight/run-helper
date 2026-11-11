@@ -1,4 +1,4 @@
-﻿"""最小冒烟测试：验证应用可导入、基础接口可用。
+"""最小冒烟测试：验证应用可导入、基础接口可用。
 
 运行：pytest tests/ -q
 """
@@ -9,7 +9,12 @@ import tempfile
 os.environ.setdefault('DB_PATH', os.path.join(tempfile.gettempdir(), 'lepao_opensource_test.db'))
 
 import storage  # noqa: E402
-from app import app, _pick_capture_candidate  # noqa: E402
+from app import (  # noqa: E402
+    _extract_all_data_from_curl,
+    _normalize_data_param,
+    _pick_capture_candidate,
+    app,
+)
 
 
 def setup_module(module):
@@ -97,4 +102,26 @@ def test_pick_candidate_all_zero_keeps_zero():
 def test_pick_candidate_real_term_id_not_overridden():
     picked = _pick_capture_candidate([_cand(100, '10001'), _cand(200, '10001')])
     assert picked['term_id'] == '10001'
+
+
+# ── 抓包文本容错 ───────────────────────────────────────────────────
+
+def test_normalize_strips_whitespace_and_unquotes():
+    # 用户粘贴时常被换行打断，例如 '...A%3D% 3D'
+    raw = ' abc%2Bdef\nghi\r\njkl%3D% 3D '
+    assert _normalize_data_param(raw) == 'abc+defghijkl=='
+
+
+def test_normalize_empty():
+    assert _normalize_data_param('') == ''
+    assert _normalize_data_param(None) == ''
+
+
+def test_extract_bare_form_with_line_breaks():
+    # 裸表单：ostype=5&data=xxx，中间被换行/空格打断也要能提取
+    body = 'ostype=5&data=AAAA BBBB\nCCCC%2BDDDD=='
+    dps = _extract_all_data_from_curl(body)
+    assert len(dps) == 1
+    assert _normalize_data_param(dps[0]) == 'AAAABBBBCCCC+DDDD=='
+
 
