@@ -1,49 +1,66 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import gsap from 'gsap';
+import { Dialog, Panel, Title } from './Glass';
+import AnimatedContent from './react-bits/AnimatedContent';
+import SpotlightCard from './react-bits/SpotlightCard';
 import { showMsg, apiPost, apiDelete } from '../utils/api.jsx';
 import { usePopupAnimation } from '../utils/animations';
 
+const cardEntrance = { distance: 20, duration: 0.46, ease: 'power2.out' };
+
 const FIELD_LABELS = {
-  uid: '用户ID',
-  token: 'Token',
-  school_id: '学校ID',
-  term_id: '学期ID',
   student_num: '学号',
-  class_id: '班级ID',
-  card_id: '校园卡ID',
+  card_id: '校园卡 ID',
+  uid: '用户 ID',
+  school_id: '学校 ID',
+  term_id: '学期 ID',
+  class_id: '班级 ID',
 };
 
-const SENSITIVE_FIELDS = ['token'];
-
-function maskValue(key, val) {
-  if (!val) return '';
-  if (!SENSITIVE_FIELDS.includes(key)) return String(val);
-  return val.length > 8
-    ? val.substring(0, 4) + '****' + val.substring(val.length - 4)
-    : val;
-}
-
-function ConfigDisplay({ config, label = '配置信息' }) {
+function ConfigDisplay({ config, label, children }) {
+  const token = config.token || '';
+  const masked = token.length > 8 ? token.slice(0, 4) + '••••' + token.slice(-4) : '••••••••';
   return (
-    <div className="card-apple rounded-super border border-neutral-100/60 shadow-apple-sm overflow-hidden">
-      <div className="px-6 py-4 border-b border-neutral-100">
-        <h3 className="text-sm font-semibold text-neutral-900">{label}</h3>
-      </div>
-      <div className="divide-y divide-neutral-100">
-        {Object.entries(FIELD_LABELS).map(([key, label]) => {
-          const val = config[key];
-          return (
-            <div key={key} className="px-6 py-3 flex items-center justify-between text-sm">
-              <span className="text-neutral-500">{label}</span>
-              <span className="text-sm text-neutral-900">
-                {val ? maskValue(key, val) : <span className="text-neutral-300 italic">空</span>}
-              </span>
+    <Panel className="config-panel" aria-label={label}>
+      <SpotlightCard className="config-face" intensity={0.08} flare={false}>
+        <header>
+          <h3>
+            <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="2" y="4" width="20" height="16" rx="4" />
+              <path d="M6 9h5m-5 5h12m-3-5h3" />
+            </svg>
+            {label}
+          </h3>
+          {children && (
+            <span className="config-saved">
+              <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" />
+              </svg>
+              已保存
+            </span>
+          )}
+        </header>
+        <dl data-glass-skip="">
+          {Object.entries(FIELD_LABELS).map(([key, name]) => (
+            <div key={key}>
+              <dt>{name}</dt>
+              <dd>{config[key] === '' ? '—' : config[key] ?? '—'}</dd>
             </div>
-          );
-        })}
-      </div>
-    </div>
+          ))}
+          <div className="config-secret">
+            <dt>
+              <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="10" width="14" height="11" rx="3" /><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2" />
+              </svg>
+              Token
+            </dt>
+            <dd>{token ? masked : '—'}</dd>
+          </div>
+        </dl>
+        {children && <footer>{children}</footer>}
+      </SpotlightCard>
+    </Panel>
   );
 }
 
@@ -65,24 +82,18 @@ export default function ImportCapture({ savedConfig: propSavedConfig = null, onS
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState('');
 
-  const captureRef = useRef(null);
   const pendingRef = useRef(null);
-  const savedConfigRef = useRef(null);
   const { cardRef: overwriteCardRef, animateOut: overwriteAnimateOut } = usePopupAnimation(showOverwrite && pending && savedConfig);
-  const { cardRef: revokeCardRef, animateOut: revokeAnimateOut } = usePopupAnimation(confirmRevoke && savedConfig);
   const { backdropRef: editBackdropRef, cardRef: editCardRef, animateOut: editAnimateOut } = usePopupAnimation(showEdit);
 
-  // 页面入口卡片 stagger（与 RunsPage 完全一致的动画模式）
   useEffect(() => {
-    if (!captureRef.current) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo('.capture-card',
-        { opacity: 0, y: 20 },
-        { opacity: 1, y: 0, duration: 0.5, stagger: 0.08, ease: 'power2.out' }
-      );
-    }, captureRef);
-    return () => ctx.revert();
-  }, []);
+    if (!showEdit) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !savingEdit) editAnimateOut(() => setShowEdit(false));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showEdit, savingEdit, editAnimateOut]);
 
   // 从父组件同步配置数据（Dashboard 已预加载）
   useEffect(() => {
@@ -91,28 +102,15 @@ export default function ImportCapture({ savedConfig: propSavedConfig = null, onS
 
   // Pending result entrance（与 RunHistory 一致的动画模式）
   useEffect(() => {
-    if (!pendingRef.current) return;
+    if (!pendingRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const ctx = gsap.context(() => {
       gsap.fromTo(pendingRef.current,
         { opacity: 0, y: 20 },
-        { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out', force3d: true }
+        { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out', force3D: true }
       );
     });
     return () => ctx.revert();
   }, [pending]);
-
-
-  // 已保存配置的入场动画（delay 等页面过渡 + stagger 完成后再执行）
-  useEffect(() => {
-    if (!savedConfigRef.current) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo(savedConfigRef.current,
-        { opacity: 0, y: 20 },
-        { opacity: 1, y: 0, duration: 0.4, delay: 0.5, ease: 'power2.out', force3d: true }
-      );
-    });
-    return () => ctx.revert();
-  }, [savedConfig]);
 
   const handleImport = async () => {
     if (!rawBody.trim()) {
@@ -229,79 +227,63 @@ export default function ImportCapture({ savedConfig: propSavedConfig = null, onS
   };
 
   return (
-    <div ref={captureRef}>
-      <div className="capture-card opacity-0 mb-8">
-        <h2 className="text-heading text-neutral-900">模拟跑步环境</h2>
+    <div>
+      <div className="capture-card mb-8">
+        <Title>模拟跑步环境</Title>
         <p className="text-sm text-neutral-400 mt-1">
-          将请求信息粘贴到下方，系统将自动解析。详细操作步骤请查看侧边栏<a href="#" onClick={(e) => { e.preventDefault(); navigate('/guide'); }} className="text-blue-500 hover:text-blue-400 underline">「使用说明」</a>
+          将请求信息粘贴到下方，系统将自动解析。详细操作步骤请查看<a href="#" onClick={(e) => { e.preventDefault(); navigate('/guide'); }} className="text-blue-500 hover:text-blue-400 underline">「使用说明」</a>
         </p>
       </div>
 
       {/* 已保存的配置 */}
-      {savedConfig && !pending && !showOverwrite && !confirmRevoke && (
-        <div className="mb-6" ref={savedConfigRef}>
-          <div className="flex items-center gap-2 mb-3">
-            <svg className="w-4 h-4 text-green-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-              <path d="M22 11.08V12a10 10 0 11-5.93-9.14"/>
-              <polyline points="22 4 12 14.01 9 11.01"/>
-            </svg>
-            <span className="text-sm font-medium text-green-700">已保存的环境配置</span>
-          </div>
-          <ConfigDisplay config={savedConfig} label="当前配置" />
-          <div className="mt-4 pt-4 border-t border-neutral-100 flex justify-end gap-2">
-            <button
-              onClick={openEdit}
-              className="px-5 py-2 rounded-xl border border-neutral-200 text-sm text-neutral-700 font-medium hover:bg-neutral-50 transition active:scale-[0.97]"
-            >
-              编辑配置
-            </button>
-            <button
-              onClick={() => setConfirmRevoke(true)}
-              className="px-5 py-2 rounded-xl border border-red-200 text-sm text-red-500 font-medium hover:bg-red-50 hover:border-red-300 transition active:scale-[0.97]"
-            >
-              取消授权并删除相关数据
-            </button>
-          </div>
-        </div>
+      {savedConfig && !pending && !showOverwrite && (
+        <AnimatedContent {...cardEntrance} className="mb-6" trigger="mount" delay={0.18}>
+          <ConfigDisplay config={savedConfig} label="当前配置">
+            <button onClick={openEdit}>编辑配置</button>
+            <button onClick={() => setConfirmRevoke(true)}>取消授权并删除相关数据</button>
+          </ConfigDisplay>
+        </AnimatedContent>
       )}
 
       {/* 输入区 */}
-      <div className="capture-card opacity-0 card-apple rounded-super p-6 border border-neutral-100/60 shadow-apple-sm hover:shadow-apple hover:border-neutral-200/60 transition-all duration-300 mb-6">
-        <label className="block text-sm font-medium text-neutral-700 mb-2">
-          请求体内容
-        </label>
-        <textarea
-          value={rawBody}
-          onChange={(e) => setRawBody(e.target.value)}
-          placeholder={savedConfig
-            ? '当前配置会在其它设备登录当前小程序账号时失效，失效后请重新按照使用说明导入配置'
-            : '将请求信息粘贴到这里...'}
-          rows={5}
-          className="w-full px-4 py-3 text-sm font-mono text-neutral-800 bg-neutral-50 border border-neutral-200 rounded-xl resize-y focus:outline-none focus:ring-2 focus:ring-neutral-900/20 focus:border-neutral-400 transition placeholder:text-neutral-300"
-        />
-        <div className="flex items-center justify-between mt-3">
-          <button
-            onClick={handleClear}
-            className="text-xs text-neutral-400 hover:text-neutral-600 transition"
-          >
-            清空
-          </button>
-          <button
-            onClick={handleImport}
-            disabled={importing || !rawBody.trim()}
-            className="px-6 py-2.5 rounded-xl bg-neutral-900 text-white text-sm font-semibold hover:bg-neutral-800 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.97] flex items-center gap-2"
-          >
-            {importing ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                解析中...
-              </>
-            ) : (
-              '导入配置'
-            )}
-          </button>
-        </div>
-      </div>
+      <AnimatedContent {...cardEntrance} delay={propSavedConfig ? 0.32 : 0.18} threshold={0.04}>
+        <Panel className="capture-card card-apple p-6 mb-6" aria-label="请求体内容" data-glass-skip="">
+          <label className="block text-sm font-medium text-neutral-700 mb-2">
+            请求体内容
+          </label>
+          <textarea
+            value={rawBody}
+            onChange={(e) => setRawBody(e.target.value)}
+            placeholder={savedConfig
+              ? '当前配置会在其它设备登录当前小程序账号时失效，失效后请重新按照使用说明导入配置'
+              : '将请求信息粘贴到这里...'}
+            rows={5}
+            className="w-full px-4 py-3 text-sm font-mono text-neutral-800 bg-neutral-50 border border-neutral-200 rounded-xl resize-y focus:outline-none focus:ring-2 focus:ring-neutral-900/20 focus:border-neutral-400 transition placeholder:text-neutral-300"
+          />
+          <div className="flex items-center justify-between mt-3">
+            <button
+              onClick={handleClear}
+              className="text-xs text-neutral-400 hover:text-neutral-600 transition"
+            >
+              清空
+            </button>
+            <button
+              onClick={handleImport}
+              disabled={importing || !rawBody.trim()}
+              className="px-6 py-2.5 rounded-xl bg-neutral-900 text-white text-sm font-semibold hover:bg-neutral-800 hover:scale-[1.02] disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.97] flex items-center gap-2"
+            >
+              {importing ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                  解析中...
+                </>
+              ) : (
+                '导入配置'
+              )}
+            </button>
+          </div>
+        </Panel>
+      </AnimatedContent>
 
       {/* 错误提示 */}
       {error && (
@@ -380,58 +362,50 @@ export default function ImportCapture({ savedConfig: propSavedConfig = null, onS
         </div>
       )}
 
-      {/* 取消授权确认对话框 */}
-      {confirmRevoke && savedConfig && (
-        <div ref={revokeCardRef} className="card-apple rounded-super border border-red-100/60 shadow-apple-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-red-100 bg-red-50/50">
-            <h3 className="text-sm font-semibold text-neutral-900 flex items-center gap-2">
-              <svg className="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
-                <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-              </svg>
-              确认取消授权
-            </h3>
-          </div>
-          <div className="p-6">
-            <p className="text-sm text-neutral-600 leading-relaxed">
-              取消授权后，我们将删除已存储的身份认证信息及任务相关数据。此操作不可撤销，确定要继续吗？
-            </p>
-            <div className="flex items-center justify-end gap-3 mt-6 pt-4 border-t border-neutral-100">
-              <button
-                onClick={() => revokeAnimateOut(() => setConfirmRevoke(false))}
-                disabled={revoking}
-                className="px-5 py-2 rounded-xl border border-neutral-200 text-sm text-neutral-600 font-medium hover:bg-neutral-50 transition"
-              >
-                取消
-              </button>
-              <button
-                onClick={() => revokeAnimateOut(handleRevoke)}
-                disabled={revoking}
-                className="px-5 py-2 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-400 disabled:opacity-40 disabled:cursor-not-allowed transition active:scale-[0.97] flex items-center gap-2"
-              >
-                {revoking ? (
-                  <>
-                    <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                    处理中...
-                  </>
-                ) : '确认删除'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* 取消授权确认弹窗 */}
+      <Dialog
+        open={Boolean(confirmRevoke && savedConfig)}
+        title="确认取消授权？"
+        onClose={() => { if (!revoking) setConfirmRevoke(false); }}
+        actions={<>
+          <button
+            type="button"
+            className="action secondary"
+            disabled={revoking}
+            onClick={() => setConfirmRevoke(false)}
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            className="action primary"
+            disabled={revoking}
+            onClick={() => {
+              setConfirmRevoke(false);
+              handleRevoke();
+            }}
+          >
+            {revoking ? '处理中…' : '确认删除'}
+          </button>
+        </>}
+      >
+        <p className="terms-text">
+          取消授权后，将删除已存储的身份认证信息及任务相关数据。此操作不可撤销，确定要继续吗？
+        </p>
+      </Dialog>
 
       {/* 编辑配置弹窗 */}
       {showEdit && savedConfig && (
         <div
           ref={editBackdropRef}
+          data-popup-backdrop=""
           onClick={() => editAnimateOut(() => setShowEdit(false))}
           className="fixed inset-0 z-[130] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
         >
           <div
             ref={editCardRef}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+            className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col will-change-transform"
           >
             <div className="px-6 py-4 border-b border-neutral-100 shrink-0">
               <h3 className="text-base font-semibold text-neutral-900">编辑配置</h3>

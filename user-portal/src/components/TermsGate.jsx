@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
-import { usePopupAnimation } from '../utils/animations';
+import AnimatedContent from './react-bits/AnimatedContent';
+import { Action, Dialog, Panel, Title } from './Glass';
+import Shield from './Shield';
 
 export const TERMS_STORAGE_KEY = 'run_sim_terms_accepted_v1';
 
@@ -42,121 +43,76 @@ const SECTIONS = [
   },
 ];
 
-/**
- * mode = 'gate' 首次使用门禁：只提供「我已知晓 / 我不同意并退出」
- * mode = 'view' 阅读模式：可关闭（点遮罩 / X / 关闭按钮 / Esc）
- */
-export default function TermsGate({ mode = 'gate', onAccept, onDecline, onClose }) {
-  const isGate = mode === 'gate';
-  const { backdropRef, cardRef, animateOut } = usePopupAnimation(true);
-  const bodyRef = useRef(null);
-  const [atBottom, setAtBottom] = useState(false);
+const highlights = [
+  {
+    title: '仅供学习与研究',
+    description: '请遵守校规和平台条款，禁止作弊或商用。',
+    icon: <path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14" />,
+  },
+  {
+    title: '数据与隐私',
+    description: '配置保存在本机，请妥善保管个人信息。',
+    icon: <><rect x="4.5" y="10.5" width="15" height="11" rx="3" /><path d="M7.5 10.5V7a4.5 4.5 0 0 1 9 0v3.5M12 15v2" /></>,
+  },
+  {
+    title: '使用风险',
+    description: '本项目与官方无关，违规使用可能导致账号受限或成绩取消，相关风险由您承担。',
+    icon: <path d="M10.28 4.1a2 2 0 0 1 3.44 0l8 13.7a2 2 0 0 1-1.72 3H4a2 2 0 0 1-1.72-3ZM12 9v4.5m0 3.45v.1" />,
+  },
+];
 
-  // 弹窗期间禁止背景滚动
-  useEffect(() => {
-    document.body.style.overflow = 'hidden';
-    return () => { document.body.style.overflow = ''; };
-  }, []);
-
-  // 阅读模式下 Esc 关闭
-  useEffect(() => {
-    if (isGate) return;
-    const onKey = (e) => { if (e.key === 'Escape') animateOut(onClose); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isGate, onClose, animateOut]);
-
-  // 滚动到底部提示（不强制，仅作提示）
-  useEffect(() => {
-    const el = bodyRef.current;
-    if (!el) return;
-    const check = () => {
-      setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < 8);
-    };
-    check();
-    el.addEventListener('scroll', check);
-    return () => el.removeEventListener('scroll', check);
-  }, []);
-
-  const handleBackdrop = () => {
-    if (!isGate) animateOut(onClose);
-  };
-
+export function TermsDialog({ open = true, onClose }) {
   return (
-    <div
-      ref={backdropRef}
-      onClick={handleBackdrop}
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
-    >
-      <div
-        ref={cardRef}
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-2xl max-h-[85vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden"
-      >
-        {/* Header */}
-        <div className="shrink-0 px-6 py-4 border-b border-neutral-100 bg-white flex items-start gap-4">
-          <div className="flex-1">
-            <h2 className="text-lg font-semibold text-neutral-900">使用协议与免责声明</h2>
-            <p className="text-xs text-neutral-400 mt-1">
-              {isGate ? '首次使用前请阅读并确认以下内容' : '详情请查看以下使用协议'}
-            </p>
-          </div>
-          {!isGate && (
-            <button
-              onClick={() => animateOut(onClose)}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-neutral-400 hover:text-neutral-600 hover:bg-neutral-100 transition shrink-0"
-            >
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-          )}
-        </div>
-
-        {/* Body */}
-        <div ref={bodyRef} className="overflow-y-auto px-6 py-5 space-y-5">
-          <div className="rounded-xl border border-amber-100 bg-amber-50/60 px-4 py-3 text-sm text-amber-700 leading-relaxed">
-            ⚠️ 本项目仅供学习与研究，请勿用于违反校规或作弊。使用风险自负。
-          </div>
-          {SECTIONS.map((section, i) => (
-            <div key={i}>
-              <h3 className="text-sm font-semibold text-neutral-800 mb-1.5">{section.title}</h3>
-              <p className="text-sm text-neutral-600 leading-relaxed">{section.content}</p>
-            </div>
-          ))}
-        </div>
-
-        {/* Footer */}
-        <div className="shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 px-6 py-4 border-t border-neutral-100 bg-neutral-50/60">
-          <span className="text-xs text-neutral-400 flex-1">
-            {atBottom ? '已阅读至底部' : '请向下滚动阅读完整内容'}
-          </span>
-          {isGate ? (
-            <>
-              <button
-                onClick={() => animateOut(onDecline)}
-                className="px-5 py-2.5 rounded-xl border border-neutral-200 text-sm text-neutral-600 font-medium hover:bg-white transition active:scale-[0.97]"
-              >
-                我不同意并退出
-              </button>
-              <button
-                onClick={() => animateOut(onAccept)}
-                className="px-6 py-2.5 rounded-xl bg-neutral-900 text-white text-sm font-semibold hover:bg-neutral-800 transition active:scale-[0.97]"
-              >
-                我已知晓
-              </button>
-            </>
-          ) : (
-            <button
-              onClick={() => animateOut(onClose)}
-              className="px-6 py-2.5 rounded-xl bg-neutral-900 text-white text-sm font-semibold hover:bg-neutral-800 transition active:scale-[0.97]"
-            >
-              关闭
-            </button>
-          )}
-        </div>
+    <Dialog open={open} title="使用协议与免责声明" onClose={onClose} actions={<Action onClick={onClose}>关闭</Action>}>
+      <div className="terms-text" tabIndex={0} role="region" aria-label="协议正文">
+        <strong>本项目仅供学习与研究，请勿用于违反校规或作弊。使用风险自负。</strong>
+        {SECTIONS.map(({ title, content }) => (
+          <section key={title}>
+            <h3>{title}</h3>
+            <p>{content}</p>
+          </section>
+        ))}
       </div>
-    </div>
+    </Dialog>
+  );
+}
+
+export default function TermsGate({ onAccept, onDecline, onOpenTerms, declined, onReturn }) {
+  return (
+    <AnimatedContent key={declined} trigger="mount" distance={14} duration={0.55} className="welcome-wrap">
+      {declined ? (
+        <Panel className="welcome goodbye" aria-label="已退出">
+          <Title>已退出</Title>
+          <p className="welcome-description">您可以关闭此页面，或返回查看使用协议。</p>
+          <Action onClick={onReturn}>返回欢迎页</Action>
+        </Panel>
+      ) : (
+        <Panel className="welcome" aria-label="使用须知">
+          <Title>欢迎使用跑步助手</Title>
+          <p className="welcome-description">首次使用前，请阅读并确认以下内容。</p>
+          <ul className="highlights">
+            {highlights.map(({ title, description, icon }) => (
+              <li key={title}>
+                <span className="feature-icon">
+                  <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true">{icon}</svg>
+                </span>
+                <div><h2>{title}</h2><p>{description}</p></div>
+              </li>
+            ))}
+          </ul>
+          <button className="read-more" onClick={onOpenTerms} aria-haspopup="dialog">
+            <Shield />查看完整使用协议与免责声明
+            <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13" /></svg>
+          </button>
+          <div className="welcome-actions">
+            <button className="action secondary" onClick={onDecline}>不同意并退出</button>
+            <Action onClick={onAccept}>
+              同意并继续
+              <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" /></svg>
+            </Action>
+          </div>
+        </Panel>
+      )}
+    </AnimatedContent>
   );
 }

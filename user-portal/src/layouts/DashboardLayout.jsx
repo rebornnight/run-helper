@@ -1,63 +1,67 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import gsap from 'gsap';
+import AnimatedContent from '../components/react-bits/AnimatedContent';
 import { showMsg, apiGet, apiPost } from '../utils/api.jsx';
-import Sidebar from '../components/Sidebar';
-import TermsGate from '../components/TermsGate';
 import { usePopupAnimation } from '../utils/animations';
 
 export default function DashboardLayout() {
   const [loading, setLoading] = useState(true);
   const [bootstrap, setBootstrap] = useState(null);
   const [routes, setRoutes] = useState([]);
-  const [lptiyuConfig, setLptiyuConfig] = useState(null);
-  const [runs, setRuns] = useState([]);
+  const [lptiyuConfig, setLptiyuConfig] = useState();
+  const [runs, setRuns] = useState(null);
+  const [runsUnavailable, setRunsUnavailable] = useState(false);
+  const [configUnavailable, setConfigUnavailable] = useState(false);
+  const pending = useRef(null);
 
   // 提交状态：idle → submitting → idle（结果通过 lastResult 展示）
   const [submitting, setSubmitting] = useState(false);
   const [lastResult, setLastResult] = useState(null);
 
   const [showRoutePicker, setShowRoutePicker] = useState(false);
-  const [showTerms, setShowTerms] = useState(false);
   const [selectedRoute, setSelectedRoute] = useState('first_field');
 
-  const contentRef = useRef(null);
   const location = useLocation();
   const { backdropRef, cardRef, animateOut } = usePopupAnimation(showRoutePicker);
 
   // ── 基础数据 ──
   const fetchAll = useCallback(async () => {
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const read = async (path, apply) => {
+      const data = await apiGet(path, controller.signal).catch(() => null);
+      if (pending.current === controller) apply(data);
+    };
     setLoading(true);
-    try {
-      const [cfgRes, routesRes, captureRes, runsRes] = await Promise.all([
-        apiGet('/config').catch(() => null),
-        apiGet('/routes').catch(() => []),
-        apiGet('/capture/config').catch(() => ({ has_config: false, config: null })),
-        apiGet('/runs?limit=20').catch(() => ({ runs: [] })),
-      ]);
-      setBootstrap(cfgRes);
-      setRoutes(Array.isArray(routesRes) ? routesRes : []);
-      setLptiyuConfig(captureRes.has_config ? captureRes.config : null);
-      setRuns(runsRes.runs || []);
-    } catch (e) {
-      showMsg('加载失败：' + e.message, 'error');
-    } finally {
-      setLoading(false);
-    }
+
+    // 各区域拿到数据即可显示，慢请求不会挡住其他页面。
+    await Promise.all([
+      read('/config', setBootstrap),
+      read('/routes', data => setRoutes(Array.isArray(data) ? data : [])),
+      read('/capture/config', data => {
+        setConfigUnavailable(!data);
+        setLptiyuConfig(data?.has_config ? data.config : null);
+      }),
+      read('/runs?limit=20', data => {
+        setRunsUnavailable(!data);
+        setRuns(data?.runs || []);
+      }),
+    ]);
+    if (pending.current === controller) setLoading(false);
+    clearTimeout(timer);
   }, []);
 
-  useEffect(() => { fetchAll(); }, [fetchAll]);
-
-  // ── 页面切换动画 ──
   useEffect(() => {
-    if (!contentRef.current) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo(contentRef.current,
-        { opacity: 0, y: 16 },
-        { opacity: 1, y: 0, duration: 0.35, ease: 'power2.out', clearProps: 'transform' });
-    }, contentRef);
-    return () => ctx.revert();
-  }, [location.pathname]);
+    fetchAll();
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [fetchAll]);
+
+  useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
 
   // ── 提交（直接提交，无倒计时） ──
   const submitRoute = useCallback(async (routeName) => {
@@ -86,23 +90,48 @@ export default function DashboardLayout() {
     setShowRoutePicker(true);
   };
 
-  const handleRunWithRoute = async () => {
-    setShowRoutePicker(false);
-    if (!lptiyuConfig) {
-      showMsg('请先在「模拟环境」中导入抓包数据', 'error');
-      return;
-    }
-    await submitRoute(selectedRoute);
+  const handleRunWithRoute = () => {
+    animateOut(async () => {
+      setShowRoutePicker(false);
+      if (!lptiyuConfig) {
+        showMsg('请先在「模拟环境」中导入抓包数据', 'error');
+        return;
+      }
+      await submitRoute(selectedRoute);
+    });
   };
+
+  useEffect(() => {
+    if (!showRoutePicker) return;
+    const onKey = (e) => { if (e.key === 'Escape') animateOut(() => setShowRoutePicker(false)); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showRoutePicker, animateOut]);
 
   const resetRunStatus = () => setLastResult(null);
 
+  const waiting = <div className="page-loading glass" role="status">正在加载…</div>;
+  const configNotice = configUnavailable ? (
+    <div className="page-loading glass" role="alert">
+      暂时无法读取本地配置，请检查本地服务。
+      <button className="action secondary" disabled={loading} onClick={fetchAll}>
+        {loading ? '正在加载…' : '重新加载'}
+      </button>
+    </div>
+  ) : lptiyuConfig === undefined ? waiting : null;
+
+  const overview = location.pathname === '/runs';
+  const needsConfig = location.pathname === '/capture' || (overview && runsUnavailable);
+  const notice = overview && runs === null ? waiting : needsConfig && configNotice;
+
   const contextValue = {
     bootstrap,
+    configNotice,
     routes,
     lptiyuConfig,
     setLptiyuConfig,
-    runs,
+    runs: runs ?? [],
+    runsUnavailable,
     fetchAll,
     loading,
     submitting,
@@ -127,19 +156,14 @@ export default function DashboardLayout() {
   };
 
   return (
-    <div className="min-h-screen lg:h-screen bg-[#f5f5f7] flex">
-      <Sidebar onOpenTerms={() => setShowTerms(true)} />
-      <main className="flex-1 p-6 lg:p-10 pt-16 lg:pt-10 overflow-y-auto">
-        <div className="max-w-6xl mx-auto">
-          <div key={location.pathname} ref={contentRef}>
-            {loading && !bootstrap ? (
-              <div className="flex items-center justify-center h-96">
-                <div className="w-6 h-6 border-[2.5px] border-neutral-900 border-t-transparent rounded-full animate-spin" />
-              </div>
-            ) : (
+    <>
+      <main className="content">
+        <div className={overview ? 'overview' : 'inner-page'}>
+          {notice || (
+            <AnimatedContent key={location.pathname} trigger="mount" distance={10} duration={0.36}>
               <Outlet context={contextValue} />
-            )}
-          </div>
+            </AnimatedContent>
+          )}
         </div>
       </main>
 
@@ -149,11 +173,12 @@ export default function DashboardLayout() {
           ref={backdropRef}
           onClick={() => animateOut(() => setShowRoutePicker(false))}
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          data-popup-backdrop=""
         >
           <div
             ref={cardRef}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden"
+            className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl overflow-hidden will-change-transform"
           >
             <div className="px-6 py-4 border-b border-neutral-100">
               <h3 className="text-base font-semibold text-neutral-900">选择跑步场地</h3>
@@ -166,6 +191,7 @@ export default function DashboardLayout() {
                 routes.map((r) => (
                   <button
                     key={r.id}
+                    data-popup-item=""
                     disabled={!r.ready}
                     onClick={() => setSelectedRoute(r.id)}
                     className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border text-left transition ${
@@ -176,13 +202,13 @@ export default function DashboardLayout() {
                           : 'border-neutral-100 hover:border-neutral-200'
                     }`}
                   >
-                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                    <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors duration-200 ${
                       !r.ready ? 'border-neutral-200'
                         : selectedRoute === r.id ? 'border-neutral-900' : 'border-neutral-300'
                     }`}>
-                      {selectedRoute === r.id && (
-                        <div className="w-2.5 h-2.5 rounded-full bg-neutral-900" />
-                      )}
+                      <div className={`w-2.5 h-2.5 rounded-full bg-neutral-900 transition-transform duration-200 ${
+                        selectedRoute === r.id ? 'scale-100' : 'scale-0'
+                      }`} />
                     </div>
                     <span className={`text-sm font-medium ${
                       !r.ready ? 'text-neutral-300'
@@ -214,10 +240,6 @@ export default function DashboardLayout() {
         </div>
       )}
 
-      {/* 使用协议（阅读模式） */}
-      {showTerms && (
-        <TermsGate mode="view" onClose={() => setShowTerms(false)} />
-      )}
-    </div>
+    </>
   );
 }

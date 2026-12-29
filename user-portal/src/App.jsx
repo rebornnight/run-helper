@@ -1,64 +1,70 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Appearance, Brand, Background, useAppearance } from './components/Appearance';
+import TermsGate, { TermsDialog, TERMS_STORAGE_KEY } from './components/TermsGate';
+import Navigation from './components/Navigation';
+import { DarkMode, LiveBackdrop } from './components/Glass';
 import DashboardLayout from './layouts/DashboardLayout';
-import RunsPage from './pages/RunsPage';
-import CapturePage from './pages/CapturePage';
-import GuidePage from './pages/GuidePage';
-import TermsGate, { TERMS_STORAGE_KEY } from './components/TermsGate';
 
-function DeclinedScreen() {
-  return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f5f5f7] p-6">
-      <div className="card-apple rounded-super border border-neutral-100/60 shadow-premium p-10 max-w-md text-center">
-        <div className="w-14 h-14 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
-          <svg className="w-7 h-7 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-            <circle cx="12" cy="12" r="10" />
-            <line x1="15" y1="9" x2="9" y2="15" />
-            <line x1="9" y1="9" x2="15" y2="15" />
-          </svg>
-        </div>
-        <h1 className="text-heading text-neutral-900">已退出</h1>
-        <p className="text-sm text-neutral-400 mt-2">您选择不同意使用协议，请直接关闭此页面。</p>
-      </div>
-    </div>
-  );
+const RunsPage = lazy(() => import('./pages/RunsPage'));
+const CapturePage = lazy(() => import('./pages/CapturePage'));
+const GuidePage = lazy(() => import('./pages/GuidePage'));
+
+function hasAgreed() {
+  try { return localStorage.getItem(TERMS_STORAGE_KEY) === '1'; }
+  catch { return false; }
 }
 
 export default function App() {
-  const [agreed, setAgreed] = useState(() => {
-    try {
-      return localStorage.getItem(TERMS_STORAGE_KEY) === '1';
-    } catch (e) {
-      return false;
-    }
-  });
+  const appearance = useAppearance();
+  const [agreed, setAgreed] = useState(hasAgreed);
   const [declined, setDeclined] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
 
-  if (declined) return <DeclinedScreen />;
+  const accept = () => {
+    try { localStorage.setItem(TERMS_STORAGE_KEY, '1'); } catch { /* 本次访问有效 */ }
+    setAgreed(true);
+    window.scrollTo(0, 0);
+  };
 
   return (
-    <>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<DashboardLayout />}>
-            <Route index element={<Navigate to="/runs" replace />} />
-            <Route path="runs" element={<RunsPage />} />
-            <Route path="capture" element={<CapturePage />} />
-            <Route path="guide" element={<GuidePage />} />
-            <Route path="*" element={<Navigate to="/runs" replace />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-
-      {!agreed && (
-        <TermsGate
-          onAccept={() => {
-            try { localStorage.setItem(TERMS_STORAGE_KEY, '1'); } catch (e) { /* ignore */ }
-            setAgreed(true);
-          }}
-          onDecline={() => setDeclined(true)}
-        />
-      )}
-    </>
+    <BrowserRouter>
+      <DarkMode value={appearance.dark}>
+      <LiveBackdrop value={appearance.bgMounted}>
+        <div className={agreed ? 'portal' : 'onboarding'}>
+          <Background enabled={appearance.enabled} mounted={appearance.bgMounted} onExited={appearance.onBgExited} />
+          <header className="top-bar">
+            <Brand />
+            {agreed && <Navigation />}
+            <Appearance {...appearance} />
+          </header>
+          {agreed ? (
+            <>
+              <Suspense fallback={<main className="content glass page-loading" role="status">正在加载…</main>}>
+                <Routes>
+                  <Route element={<DashboardLayout />}>
+                    <Route path="runs" element={<RunsPage />} />
+                    <Route path="capture" element={<CapturePage />} />
+                    <Route path="guide" element={<GuidePage />} />
+                    <Route path="*" element={<Navigate to="/runs" replace />} />
+                  </Route>
+                </Routes>
+              </Suspense>
+              <footer className="page-footer">
+                <span>仅供学习研究，请勿用于违反校规或作弊</span>
+                <button onClick={() => setShowTerms(true)} aria-haspopup="dialog">使用协议与免责声明</button>
+              </footer>
+            </>
+          ) : (
+            <main className="intro">
+              <TermsGate onAccept={accept} onDecline={() => setDeclined(true)}
+                onOpenTerms={() => setShowTerms(true)} declined={declined} onReturn={() => setDeclined(false)} />
+            </main>
+          )}
+          <TermsDialog open={showTerms} onClose={() => setShowTerms(false)} />
+        </div>
+      </LiveBackdrop>
+      </DarkMode>
+    </BrowserRouter>
   );
 }

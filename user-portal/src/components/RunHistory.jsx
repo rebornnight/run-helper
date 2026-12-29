@@ -1,97 +1,103 @@
-import { useEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { runStatusOf } from '../utils/api.jsx';
+import { useState } from 'react';
+import { runStatusOf, statusLabel } from '../utils/api';
+import { Panel } from './Glass';
+import RubberSegment from './react-bits/RubberSegment';
+import GradualBlur from './react-bits/GradualBlur';
 
-export default function RunHistory({ runs, heightClass = 'h-[26rem]', onDelete, deletingId = null }) {
-  const wrapperRef = useRef(null);
+function Trash() {
+  return (
+    <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M3 6h18M9 6V3h6v3M5 6l1 14q0 1 1 1h10q1 0 1-1l1-14M10 10v7m4-7v7" />
+    </svg>
+  );
+}
 
-  useEffect(() => {
-    if (!wrapperRef.current) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo(wrapperRef.current,
-        { opacity: 0, y: 20 },
-        { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out', force3d: true }
-      );
-    });
-    return () => ctx.revert();
-  }, [runs]);
+function EmptyLog({ filter }) {
+  return (
+    <div className="empty-log" role="status">
+      <svg viewBox="0 0 112 78" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <ellipse cx="56" cy="57" rx="52" ry="15" opacity=".1" />
+        <ellipse cx="56" cy="57" rx="42" ry="11" opacity=".2" />
+        <path d="M35 59c10-17 33 9 39-10" strokeDasharray="3 5" strokeLinecap="round" />
+        <circle cx="32" cy="59" r="3.5" fill="currentColor"/>
+        <path d="M74 45S57 28 57 18a17 17 0 0 1 34 0C91 28 74 45 74 45Z" fill="var(--sheet)"/>
+        <circle cx="74" cy="18" r="6"/>
+      </svg>
+      {filter === '全部' ? '暂无本地跑步记录' : `暂无「${filter}」记录`}
+    </div>
+  );
+}
 
-  if (!runs || runs.length === 0) {
-    return (
-      <div ref={wrapperRef} className="card-apple rounded-super border border-neutral-200/80 shadow-premium overflow-hidden">
-        <div className={`flex items-center justify-center ${heightClass}`}>
-          <div className="text-center">
-            <div className="w-12 h-12 rounded-xl bg-neutral-50 flex items-center justify-center mx-auto mb-4">
-              <svg className="w-5 h-5 text-neutral-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}><path d="M13 2L2 13h10l-1 9 11-11H12l1-9z"/></svg>
-            </div>
-            <p className="text-neutral-500 font-medium">暂无跑步记录</p>
-            <p className="text-sm text-neutral-400 mt-1">使用提交工具开始跑步</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
+const filters = ['全部', '成功', '待审核', '失败'];
+const dateFormat = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' });
+const timeFormat = new Intl.DateTimeFormat('zh-CN', { hour: '2-digit', minute: '2-digit' });
+const statusIcons = {
+  成功: <path d="m5 12 4 4 10-10" />,
+  待审核: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  失败: <path d="m6 6 12 12M6 18 18 6" />,
+};
+
+export default function RunHistory({ runs, onDelete, deletingId, clearing, onClear }) {
+  const [filter, setFilter] = useState('全部');
+  const active = runs.length ? filter : '全部';
+  const visible = active === '全部' ? runs : runs.filter(run => statusLabel(run) === active);
+  const busy = clearing || deletingId != null;
 
   return (
-    <div ref={wrapperRef} className="card-apple rounded-super border border-neutral-200/80 shadow-premium overflow-hidden transition-shadow duration-300">
-      <div className={`p-4 space-y-3 ${heightClass} overflow-y-auto overscroll-contain`}>
-        {runs.map((run) => (
-          <div key={run.id}
-            className="group relative bg-white rounded-2xl border border-neutral-200/80 hover:border-neutral-300 hover:shadow-premium hover:-translate-y-0.5 transition-all duration-300"
-          >
-            <div className="flex items-center gap-6 px-6 py-5">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-baseline gap-3">
-                  <span className="text-base font-semibold text-neutral-900 tabular-nums">
-                    {run.distance != null ? `${Number(run.distance).toFixed(2)}km` : '-'}
-                  </span>
-                  <span className={`flex items-center gap-1 text-sm ${runStatusOf(run) === 1 ? 'text-emerald-600' : 'text-red-500'}`}>
-                    {runStatusOf(run) === 1 ? (
-                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="20 6 9 17 4 12" />
-                      </svg>
-                    ) : (
-                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <circle cx="12" cy="12" r="10" />
-                        <line x1="12" y1="8" x2="12" y2="12" />
-                        <line x1="12" y1="16" x2="12.01" y2="16" />
-                      </svg>
-                    )}
-                    {runStatusOf(run) === 1 ? '成功' : '失败'}
-                  </span>
-                </div>
-                {run.reason && (
-                  <p className="text-sm text-neutral-500 mt-1 truncate">{run.reason}</p>
-                )}
-              </div>
-              <div className="text-right shrink-0 flex items-center gap-3">
-                <p className="text-sm text-neutral-400 tabular-nums whitespace-nowrap">
-                  {new Date(run.created_at * 1000).toLocaleString('zh-CN')}
-                </p>
-                {onDelete && (
-                  <button
-                    onClick={() => onDelete(run)}
-                    disabled={deletingId === run.id}
-                    title="删除这条记录"
-                    className="w-7 h-7 rounded-lg flex items-center justify-center text-neutral-300 hover:text-red-500 hover:bg-red-50 disabled:opacity-40 transition opacity-0 group-hover:opacity-100 focus:opacity-100"
-                  >
-                    {deletingId === run.id ? (
-                      <div className="w-3.5 h-3.5 border-2 border-neutral-300 border-t-neutral-500 rounded-full animate-spin" />
-                    ) : (
-                      <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                        <polyline points="3 6 5 6 21 6" />
-                        <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
-                        <path d="M10 11v6M14 11v6" />
-                        <path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2" />
-                      </svg>
-                    )}
-                  </button>
-                )}
+    <Panel variant="log" className="run-log" aria-label="本地记录">
+      <header className="log-heading">
+        <h2>本地记录 <span>{active === '全部'
+          ? `${runs.length >= 20 ? '最近 ' : ''}${runs.length} 条`
+          : `${visible.length} / ${runs.length} 条`}</span></h2>
+        {!!runs.length && (
+          <>
+            <RubberSegment className="log-filters" items={filters} value={active} onChange={setFilter}
+              aria-label="按状态筛选记录" radius={24} stretch={48} speed={1.35}
+              trackColor="var(--tile)" thumbColor="var(--selected)" textColor="var(--body)" activeTextColor="var(--ink)" />
+            <button onClick={onClear} disabled={busy} className="clear-runs">
+              <Trash />{clearing ? '清空中…' : '清空记录'}
+            </button>
+          </>
+        )}
+      </header>
+      <div className="log-columns log-labels" aria-hidden="true">
+        <span>记录时间</span><span>距离</span><span>状态</span><span>备注</span>
+      </div>
+      <div className="log-window" key={active}>
+        {!visible.length ? <EmptyLog filter={active} /> : (
+          <>
+            <div className="log-list" role="region" aria-label="滚动查看本地记录" tabIndex={0}>
+              <div>
+                {visible.map(run => {
+                  const date = run.created_at * 1000;
+                  const day = dateFormat.format(date);
+                  const time = timeFormat.format(date);
+                  const label = statusLabel(run);
+                  return (
+                    <article className="log-columns log-item" key={run.id}>
+                      <time>{day} <span>{time}</span></time>
+                      <strong>{run.distance != null ? Number(run.distance).toFixed(2) : '—'} <small>km</small></strong>
+                      <span className={`log-status status-${runStatusOf(run)}`}>
+                        <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true">{statusIcons[label]}</svg>
+                        {label}
+                      </span>
+                      <p>{run.reason}</p>
+                      <button className="remove-record" onClick={() => onDelete(run)} disabled={busy}
+                        title="删除这条记录" aria-label={`删除 ${day} ${time} 的记录`}>
+                        {deletingId === run.id ? '…' : <Trash />}
+                      </button>
+                    </article>
+                  );
+                })}
               </div>
             </div>
-          </div>
-        ))}
+            {['top', 'bottom'].map(position => (
+              <GradualBlur key={position} position={position} autoHide height={46} strength={0.66}
+                layers={5} duration={0.16} zIndex={1} tint="color-mix(in srgb, var(--sheet) 12%, transparent)" />
+            ))}
+          </>
+        )}
       </div>
-    </div>
+    </Panel>
   );
 }

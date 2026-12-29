@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
-import gsap from 'gsap';
+import { useState } from 'react';
+import { Lens, Title } from './Glass';
 
 const STEPS = [
   {
@@ -58,23 +58,11 @@ const STEPS = [
 ];
 
 function StepSection({ step, index, isActive, onToggle }) {
-  const ref = useRef(null);
-
-  useEffect(() => {
-    if (!ref.current) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        ref.current,
-        { opacity: 0, y: 20 },
-        { opacity: 1, y: 0, duration: 0.4, delay: index * 0.06, ease: 'power2.out' }
-      );
-    }, ref);
-    return () => ctx.revert();
-  }, [index]);
-
   return (
-    <div ref={ref} className="card-apple rounded-super border border-neutral-100/60 shadow-apple-sm overflow-hidden mb-5">
+    <div className="glass card-apple overflow-hidden mb-5" data-glass-host="">
+      {!isActive && <Lens />}
       <button
+        aria-expanded={isActive}
         onClick={() => onToggle(index)}
         className="w-full flex items-center gap-4 px-6 py-5 text-left hover:bg-neutral-50/50 transition"
       >
@@ -96,9 +84,7 @@ function StepSection({ step, index, isActive, onToggle }) {
         </svg>
       </button>
 
-      <div
-        className={`overflow-hidden transition-all duration-500 ease-out ${isActive ? 'max-h-[20000px]' : 'max-h-0'}`}
-      >
+      <div hidden={!isActive} className="overflow-hidden">
         <div className="px-6 pb-6 pt-2 border-t border-neutral-100">
           {step.description && (
             <p className="text-base font-medium text-neutral-700 leading-relaxed mb-5">{step.description}</p>
@@ -135,28 +121,14 @@ function StepSection({ step, index, isActive, onToggle }) {
 
 export default function UserGuide() {
   const [openStep, setOpenStep] = useState(null);
-  const headerRef = useRef(null);
-
-  useEffect(() => {
-    if (!headerRef.current) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        headerRef.current,
-        { opacity: 0, y: 16 },
-        { opacity: 1, y: 0, duration: 0.4, ease: 'power2.out' }
-      );
-    }, headerRef);
-    return () => ctx.revert();
-  }, []);
-
   const toggleStep = (i) => {
     setOpenStep((prev) => (prev === i ? null : i));
   };
 
   return (
     <div>
-      <div ref={headerRef}>
-        <h2 className="text-heading text-neutral-900">使用说明</h2>
+      <div>
+        <Title>使用说明</Title>
         <p className="text-base font-medium text-neutral-500 mt-1">
           从零开始配置模拟跑步环境，共 5 个步骤
         </p>
@@ -175,7 +147,8 @@ export default function UserGuide() {
       </div>
 
       {/* Bottom tip */}
-      <div className="card-apple rounded-super p-5 border border-amber-100/60 bg-amber-50/30 shadow-apple-sm mt-6">
+      <div className="glass card-apple p-5 mt-6" data-glass-host="">
+        <Lens />
         <div className="flex items-start gap-3">
           <svg className="w-5 h-5 text-amber-500 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
             <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />

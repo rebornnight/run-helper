@@ -2,11 +2,17 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f3f3f4">
 <title>跑步助手</title>
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
-<link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png">
-<link rel="apple-touch-icon" sizes="256x256" href="/favicon-256.png">
+<link rel="icon" type="image/svg+xml" href="/runner.svg">
+<link rel="apple-touch-icon" href="/runner.svg">
+<script>
+  try {
+    const stored = localStorage.getItem('run-appearance')
+    document.documentElement.dataset.theme = ['dark', 'light'].includes(stored) ? stored : 'system'
+  } catch {}
+</script>
 </head>
 <body>
 <div id="root"></div>

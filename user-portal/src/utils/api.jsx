@@ -1,5 +1,3 @@
-import gsap from 'gsap';
-
 export const API = '/api';
 
 // 不携带任何认证头，请求直接打到本地后端。
@@ -21,8 +19,8 @@ export async function apiPost(path, body) {
   return data;
 }
 
-export async function apiGet(path) {
-  const r = await fetch(API + path);
+export async function apiGet(path, signal) {
+  const r = await fetch(API + path, { signal });
   const data = await r.json();
   if (!r.ok) throw new Error(data.error || '请求失败');
   return data;
@@ -38,24 +36,11 @@ export async function apiDelete(path) {
 // ── Toast ──
 export function showMsg(text, type = 'success') {
   const el = document.createElement('div');
-  Object.assign(el.style, {
-    position: 'fixed', top: '24px', left: '50%', translate: '-50% 0',
-    padding: '12px 24px', borderRadius: '10px', fontSize: '14px',
-    fontWeight: 600, zIndex: 9999, fontFamily: 'inherit',
-    background: type === 'error' ? '#fef2f2' : '#f0fdf4',
-    color: type === 'error' ? '#dc2626' : '#16a34a',
-    boxShadow: '0 4px 20px rgba(0,0,0,0.1)',
-  });
+  el.className = 'toast';
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
   el.textContent = text;
   document.body.appendChild(el);
-
-  const ctx = gsap.context(() => {
-    gsap.fromTo(el, { opacity: 0, y: -12 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' });
-  });
-
-  setTimeout(() => {
-    gsap.to(el, { opacity: 0, y: -12, duration: 0.25, ease: 'power2.in', onComplete: () => { ctx.revert(); el.remove(); } });
-  }, 4000);
+  setTimeout(() => el.remove(), 4000);
 }
 
 // ── 提交状态归一 ──
