@@ -71,6 +71,7 @@ jobs:
       - name: Build ARM64 APK
         if: matrix.platform == 'Android'
         run: |
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/cmdline-tools/bin:$ANDROID_HOME/platform-tools:$PATH"
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
           export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           rustup target add aarch64-linux-android
