@@ -1,0 +1,144 @@
+name: 栖迹安装包
+
+on:
+  pull_request:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: Windows, os: windows-latest, bundles: 'nsis,msi' }
+          - { platform: macOS, os: macos-15, bundles: dmg }
+          - { platform: Linux, os: ubuntu-24.04, bundles: 'deb,appimage' }
+          - { platform: Android, os: ubuntu-24.04 }
+          - { platform: iOS, os: macos-15 }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: user-portal
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check version and install dependencies
+        run: |
+          version=$(tr -d '\r' < src-tauri/Cargo.toml | sed -n 's/^version = "\(.*\)"$/\1/p')
+          test -n "$version"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            test "$GITHUB_REF_NAME" = "v$version"
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          npm ci
+          mkdir -p artifacts
+
+      - if: matrix.platform == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf
+          npm run build
+      - name: Build desktop installers
+        if: matrix.bundles
+        env:
+          BUNDLES: ${{ matrix.bundles }}
+        run: |
+          npm run tauri -- build --ci --bundles "$BUNDLES"
+          root=src-tauri/target/release/bundle
+          case "$RUNNER_OS" in
+            Windows) cp "$root"/nsis/*.exe "$root"/msi/*.msi artifacts/ ;;
+            macOS) cp "$root"/dmg/*.dmg artifacts/ ;;
+            Linux) cp "$root"/deb/*.deb "$root"/appimage/*.AppImage artifacts/ ;;
+          esac
+
+      - if: matrix.platform == 'Android'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build ARM64 APK
+        if: matrix.platform == 'Android'
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          export NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          rustup target add aarch64-linux-android
+          npm run tauri -- android init --ci --skip-targets-install
+          node packaging/android/prepare.mjs
+          npm run tauri -- android build --ci --target aarch64 --apk
+          cp src-tauri/gen/android/app/build/outputs/apk/*/release/*-release-unsigned.apk "artifacts/Qiji-$VERSION-Android-arm64-unsigned.apk"
+      - name: Sign the tagged Android build
+        if: matrix.platform == 'Android' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -eu
+          test -n "$KEYSTORE"
+          store="$RUNNER_TEMP/qiji.p12"
+          trap 'rm -f "$store"' EXIT
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 --decode > "$store"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          apk="artifacts/Qiji-$VERSION-Android-arm64"
+          "$tools/zipalign" -P 16 -f 4 "$apk-unsigned.apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$store" --ks-key-alias "$ALIAS" --ks-pass env:STORE_PASS --key-pass env:KEY_PASS --out "$apk.apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify "$apk.apk"
+          "$tools/zipalign" -c -P 16 4 "$apk.apk"
+          rm "$apk-unsigned.apk"
+
+      - if: matrix.platform == 'iOS'
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Build unsigned iOS application
+        if: matrix.platform == 'iOS'
+        run: |
+          npm run build:app
+          xcrun --sdk iphoneos clang -arch arm64 -miphoneos-version-min=16.0 -fobjc-arc -fblocks -Os \
+            -framework UIKit -framework Foundation -framework WebKit -Wl,-no_adhoc_codesign \
+            packaging/ios/main.m -o "$RUNNER_TEMP/Qiji"
+          python3 packaging/ios/pack.py "$RUNNER_TEMP/Qiji" artifacts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Qiji-${{ matrix.platform }}
+          path: user-portal/artifacts/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Qiji-*
+          merge-multiple: true
+          path: packages
+      - name: Create a draft for review
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=(*.exe *.msi *.dmg *.AppImage *.deb *.apk *.ipa)
+          test "${#files[@]}" = 7
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "栖迹 $GITHUB_REF_NAME" --notes '本地记录版。iOS 为未签名测试包，需要开发签名。' \
+            "${files[@]}" SHA256SUMS.txt
