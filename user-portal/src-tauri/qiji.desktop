@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=栖迹
+Comment={{comment}}
+Exec={{exec}}{{exec_arg}}
+StartupWMClass={{exec}}
+Icon={{icon}}
+Categories={{categories}}
+Type=Application
+Terminal=false

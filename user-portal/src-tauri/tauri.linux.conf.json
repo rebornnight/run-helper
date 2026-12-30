@@ -1,0 +1,11 @@
+{
+  "productName": "Qiji",
+  "bundle": {
+    "linux": {
+      "deb": {
+        "desktopTemplate": "qiji.desktop",
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0", "libayatana-appindicator3-1", "libxdo3", "librsvg2-2"]
+      }
+    }
+  }
+}

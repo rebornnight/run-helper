@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f3f3f4">
+  <title>栖迹</title>
+  <style>
+    html { background: #f3f3f4; }
+    html[data-theme=dark] { background: #0c0c0e; }
+    @media (prefers-color-scheme: dark) { html:not([data-theme=light]) { background: #0c0c0e; } }
+  </style>
+  <script>
+    try {
+      const mode = localStorage.getItem('run-appearance');
+      document.documentElement.dataset.theme = ['dark', 'light'].includes(mode) ? mode : 'system';
+    } catch {}
+  </script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module" src="/main.jsx"></script>
+</body>
+</html>

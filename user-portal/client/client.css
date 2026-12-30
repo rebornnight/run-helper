@@ -1,0 +1,62 @@
+/* 滚动时让导航停在系统状态栏下方，保留首行控件原有的退场位置。 */
+@media (min-height: 560px) and (max-width: 800px) {
+  .portal .top-bar {
+    grid-template-rows: auto calc(16px + 62px + env(safe-area-inset-top));
+    margin-bottom: calc(-18px - env(safe-area-inset-top));
+  }
+  .portal .navigation {
+    position: sticky;
+    top: calc(12px + env(safe-area-inset-top));
+    align-self: start;
+  }
+}
+@media (min-height: 560px) and (width > 800px) {
+  .portal .top-bar { top: calc(12px + env(safe-area-inset-top) - var(--top)); }
+}
+
+/* 只在系统栏内淡出滚动内容，避免文字与时钟或手势条重叠。 */
+.portal::before, .portal::after {
+  content: "";
+  position: fixed;
+  inset-inline: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(var(--page) 70%, transparent);
+  opacity: .96;
+}
+.portal::before { top: 0; height: calc(1.2 * env(safe-area-inset-top)); }
+.portal::after { bottom: 0; height: calc(1.2 * env(safe-area-inset-bottom)); transform: scaleY(-1); }
+
+.local-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  justify-content: center;
+  align-items: stretch;
+  padding: clamp(20px, 3vw, 32px);
+}
+.inner-page .local-card { margin: 24px 0; }
+.local-guide > div:last-child { margin-top: 40px; }
+.inner-page h2 { font-size: 19px; font-weight: 650; }
+.local-card p, .local-update { color: var(--body); font-size: 14px; line-height: 1.8; }
+.local-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.local-row > label { font-size: 18px; font-weight: 600; }
+.local-row > button { flex: 1; }
+.local-row input[type=time] { padding: 7px 14px; border-radius: 16px; font-size: 21px; width: auto; }
+.local-update { white-space: pre-wrap; overflow-wrap: anywhere; }
+.local-update button { display: block; text-decoration: underline; padding-top: 12px; }
+.page-footer { flex-wrap: wrap; gap: 8px 15px; }
+.page-footer input { vertical-align: middle; accent-color: var(--ink); }
+
+@supports not (color: light-dark(white, black)) {
+  :root {
+    --page: #f3f3f4; --ink: #131315; --inverse: #fff; --body: #424246; --muted: #626267;
+    --line: #16161a1c; --surface: #ffffff75; --sheet: #fcfcfc; --rim: #ffffffeb;
+    --selected: #fff; --tile: #17171b0d; --hover: #17171b14; --shine: #fff; --shadow: #15151a12;
+  }
+  :root[data-dark=true] {
+    --page: #0c0c0e; --ink: #f6f6f7; --inverse: #101012; --body: #d6d6d9; --muted: #aaaab0;
+    --line: #ffffff20; --surface: #20202396; --sheet: #202023; --rim: #ffffff27;
+    --selected: #49494d; --tile: #ffffff10; --hover: #ffffff1b; --shine: #ffffff26; --shadow: #0000004d;
+  }
+}

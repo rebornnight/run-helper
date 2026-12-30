@@ -1,0 +1,47 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "栖迹",
+  "identifier": "com.rebornnight.qiji",
+  "build": {
+    "beforeDevCommand": "npm run dev -- --config vite.app.config.js",
+    "devUrl": "http://127.0.0.1:5173",
+    "beforeBuildCommand": "npm run build:app",
+    "frontendDist": "../dist-app"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "栖迹",
+        "width": 1180,
+        "height": 810,
+        "minWidth": 360,
+        "minHeight": 520,
+        "center": true,
+        "visible": false,
+        "backgroundColor": "#f3f3f4",
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https://api.github.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'",
+      "capabilities": [
+        {
+          "identifier": "main-only",
+          "windows": ["main"],
+          "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+        }
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "category": "Productivity",
+    "shortDescription": "校园日程与运动记录",
+    "windows": {
+      "nsis": { "languages": ["SimpChinese", "English"], "installMode": "currentUser", "installerIcon": "icons/icon.ico" },
+      "wix": { "language": "zh-CN" }
+    }
+  }
+}
