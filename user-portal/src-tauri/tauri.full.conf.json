@@ -24,7 +24,6 @@
     ]
   },
   "bundle": {
-    "targets": ["nsis"],
     "externalBin": ["binaries/qiji_server"]
   }
 }

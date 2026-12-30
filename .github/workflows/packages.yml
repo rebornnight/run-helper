@@ -4,6 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ['v*']
 
 permissions:
@@ -48,14 +49,29 @@ jobs:
       - if: matrix.platform == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf
-          npm run build
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf libgl1 libglib2.0-0t64
+
+      - if: matrix.bundles
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Build desktop frontend
+        if: matrix.bundles
+        run: npm run build
+
+      - name: Build bundled backend sidecar
+        if: matrix.bundles
+        run: |
+          python -m pip install --disable-pip-version-check -q -r ../requirements.txt pyinstaller
+          python packaging/build_sidecar.py
+
       - name: Build desktop installers
         if: matrix.bundles
         env:
           BUNDLES: ${{ matrix.bundles }}
         run: |
-          npm run tauri -- build --ci --bundles "$BUNDLES"
+          npm run tauri -- build --ci --config src-tauri/tauri.full.conf.json --bundles "$BUNDLES"
           root=src-tauri/target/release/bundle
           case "$RUNNER_OS" in
             Windows) cp "$root"/nsis/*.exe "$root"/msi/*.msi artifacts/ ;;
