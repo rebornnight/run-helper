@@ -1,0 +1,30 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:5321",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "栖迹",
+        "width": 1180,
+        "height": 810,
+        "minWidth": 360,
+        "minHeight": 520,
+        "center": true,
+        "visible": false,
+        "backgroundColor": "#f3f3f4",
+        "dragDropEnabled": false,
+        "url": "http://127.0.0.1:5321"
+      }
+    ]
+  },
+  "bundle": {
+    "targets": ["nsis"],
+    "externalBin": ["binaries/qiji_server"]
+  }
+}

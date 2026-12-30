@@ -37,3 +37,6 @@ Thumbs.db
 
 # 发布打包产物
 _release/
+
+# 打包用 sidecar（PyInstaller 产物，不提交）
+user-portal/src-tauri/binaries/

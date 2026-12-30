@@ -110,8 +110,43 @@ fn tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "windows")]
+fn start_backend() -> Option<std::process::Child> {
+    use std::net::TcpStream;
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
+    const PORT: u16 = 5321;
+
+    // 已有后端在跑（开发调试或重复启动）就直接复用。
+    if TcpStream::connect(("127.0.0.1", PORT)).is_ok() {
+        return None;
+    }
+    let exe = std::env::current_exe().ok()?.parent()?.join("qiji_server.exe");
+    if !exe.is_file() {
+        return None;
+    }
+    let mut cmd = Command::new(exe);
+    cmd.env("PORT", PORT.to_string()).env("HOST", "127.0.0.1");
+    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW：不弹控制台
+    }
+    let child = cmd.spawn().ok()?;
+    for _ in 0..120 {
+        if TcpStream::connect(("127.0.0.1", PORT)).is_ok() {
+            return Some(child);
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    Some(child)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "windows")]
+    let backend = start_backend();
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
     let builder = builder
@@ -137,9 +172,14 @@ pub fn run() {
         });
     #[cfg(not(target_os = "macos"))]
     let builder = builder.plugin(tauri_plugin_notification::init());
-    builder
+    let result = builder
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![appearance, open_link, remind])
-        .run(tauri::generate_context!())
-        .expect("栖迹启动失败");
+        .run(tauri::generate_context!());
+    #[cfg(target_os = "windows")]
+    if let Some(mut child) = backend {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    result.expect("栖迹启动失败");
 }

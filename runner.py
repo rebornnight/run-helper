@@ -6,7 +6,17 @@ API 调用委托给 run_replica（其 TLS 指纹会话可通过乐跑 WAF 校验
 import json, time, random, os, base64, hashlib, hmac, uuid
 import requests
 
-DIR = os.path.dirname(os.path.abspath(__file__))
+import sys
+
+if getattr(sys, 'frozen', False):
+    # 打包后：只读资源在解包目录，可写缓存放到用户数据目录
+    DIR = getattr(sys, '_MEIPASS', os.path.dirname(sys.executable))
+    DATA_DIR = os.environ.get('QIJI_DATA_DIR') or os.path.join(
+        os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'Qiji')
+    os.makedirs(DATA_DIR, exist_ok=True)
+else:
+    DIR = os.path.dirname(os.path.abspath(__file__))
+    DATA_DIR = DIR
 
 import run_replica
 
@@ -109,9 +119,12 @@ def oss_upload(config, content):
 # ── 记录选择 ──────────────────────────────────────────────────────────────────
 
 def _find_file(name):
-    p = os.path.join(DIR, name)
-    ap = os.path.abspath(p)
-    return ap if os.path.exists(ap) else None
+    for base in (DATA_DIR, DIR):
+        p = os.path.join(base, name)
+        ap = os.path.abspath(p)
+        if os.path.exists(ap):
+            return ap
+    return None
 
 
 def _load_json(name):
@@ -217,7 +230,7 @@ def pick_record():
 
     try:
         cache_data = {'count': len(params_list), 'records': params_list, 'built_at': time.time()}
-        with open(os.path.join(DIR, 'records_params_cache.json'), 'w', encoding='utf-8') as f:
+        with open(os.path.join(DATA_DIR, 'records_params_cache.json'), 'w', encoding='utf-8') as f:
             json.dump(cache_data, f, indent=2, ensure_ascii=False)
     except Exception:
         pass
