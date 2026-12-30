@@ -1,5 +1,7 @@
 # 跑步助手
 
+[栖迹客户端安装与构建说明](user-portal/packaging/README.md) · Windows、macOS、Linux、Android 和 iOS 本地记录版。
+
 > GitHub 仓库：<https://github.com/rebornnight/run-helper>
 >
 > ⚠️ **本项目仅供学习与研究，请勿用于违反校规、作弊或任何违法用途。使用风险自负。**

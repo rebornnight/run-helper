@@ -541,10 +541,13 @@ export function followGlass(root: Element) {
   })
 }
 
+// 安装版的内联样式需使用 Tauri 为当前文档生成的 nonce。
+const glassStyleNonce = typeof document === 'undefined' ? undefined : document.querySelector<HTMLStyleElement>('style[nonce]')?.nonce
+
 /** Injects GLASS_CSS once (React 19 hoists and dedupes `<style href precedence>`). */
 export function GlassStyles() {
   return (
-    <style href="liquid-glass" precedence="default">
+    <style href="liquid-glass" precedence="default" nonce={glassStyleNonce}>
       {GLASS_CSS}
     </style>
   )
@@ -636,8 +639,6 @@ export function GlassLayer({
     const engine = disabled ? null : getGlassEngine()
     if (!canvas || !host || !ctx || !engine) return
 
-    const mobileBar = fixedWidth && host.matches('[role="tablist"]') &&
-      window.matchMedia('(max-width: 800px) and (hover: none) and (pointer: coarse)')
     const clear = material === 'clear'
     let w = 0
     let h = 0
@@ -1137,13 +1138,14 @@ export function GlassLayer({
             })
         // A refresh can resize the host. Reuse layout only while the view is stable.
         const seen: Seen = refresh ? new Map() : engine.measurements
-        // 手机切换栏实时取景时不复用滚动余量。只缩小背景读取范围，画布和阴影仍按原尺寸绘制。
-        const liveBar = mobileBar && liveRef.current && mobileBar.matches
+        // 实时取景不复用滚动余量。卡片未伸展且折射向内时，只读边缘外 12px，不把阴影下的相邻画布也画进来。
+        const compact = liveRef.current && hy <= h / 2 && reach <= w / 2 && !aside && !rise
         const inward = bezel && bezel.bend >= 0 && bezel.bend <= bezel.depth * 1.5 &&
           bezel.split <= 0.25 && (bezel.zoom ?? 1) === 1 && !blur && !face && !frame && !swell &&
-          !hasDroplet && !view.near && px === 1 && py === 1 && (liveBar || (!roomX && !roomY)) && !adapting
-        const aboveGlass = inward && liveBar ? Math.min(padTop, 12) : padTop
-        const belowGlass = inward ? Math.min(padBottom, liveBar ? 12 : 24) : padBottom
+          !hasDroplet && !view.near && px === 1 && py === 1 && (compact || (!roomX && !roomY)) && !adapting
+        const sideGlass = inward && compact ? Math.min(padX, 12) : padX
+        const aboveGlass = inward && compact ? Math.min(padTop, 12) : padTop
+        const belowGlass = inward ? Math.min(padBottom, compact ? 12 : 24) : padBottom
         shadowOnly = padBottom - belowGlass
         return {
           // The canvas is placed against the padding box; the glass is measured on the border box.
@@ -1233,7 +1235,7 @@ export function GlassLayer({
                   const key = `${target.width}:${target.height}:${Math.round(lx * 2)}:${Math.round(ly * 2)}:${Math.round(scrollX)}:${Math.round(scrollY)}`
                   const now = performance.now()
                   if (!page.ctx) page.ctx = page.canvas.getContext('2d')
-                  const region = { left: lx - padX, top: ly - aboveGlass, right: lx + w + padX, bottom: ly + h + belowGlass }
+                  const region = { left: lx - sideGlass, top: ly - aboveGlass, right: lx + w + sideGlass, bottom: ly + h + belowGlass }
                   // 动态背景不能复用整页快照。无需读色的玻璃直接画进上传画布，省去一次等尺寸拷贝。
                   const direct = liveRef.current && !adapting
                   // How far the glass has gone over the page since the picture was taken.

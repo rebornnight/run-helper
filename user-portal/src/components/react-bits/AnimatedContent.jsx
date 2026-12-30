@@ -2,9 +2,6 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-gsap.registerPlugin(ScrollTrigger);
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -148,33 +145,62 @@ const AnimatedContent = ({
         return;
       }
 
-      const start = `top ${(1 - threshold) * 100}%`;
-
-      if (scrub) {
-        ScrollTrigger.create({
-          trigger: el,
-          scroller,
-          start,
-          end: `top ${Math.max((1 - threshold) * 100 - 45, 5)}%`,
-          scrub: scrub === true ? true : Math.max(Number(scrub) || 0, 0.01),
-          animation: tl
-        });
-        return;
+      // 一次性入场由浏览器监测原来的触发线，不在每次滚动时同步读取布局。
+      if (once && !scrub && !scroller) {
+        let observer;
+        const stop = () => {
+          observer.disconnect();
+          window.removeEventListener('resize', watch);
+        };
+        const watch = () => {
+          observer?.disconnect();
+          observer = new IntersectionObserver(([entry]) => {
+            if (!entry.isIntersecting && entry.boundingClientRect.top > 0) return;
+            stop();
+            tl.play();
+          }, { rootMargin: `0px 0px -${window.innerHeight * threshold}px` });
+          observer.observe(el);
+        };
+        window.addEventListener('resize', watch);
+        watch();
+        return stop;
       }
 
-      ScrollTrigger.create({
-        trigger: el,
-        scroller,
-        start,
-        once,
-        onEnter: () => tl.play(),
-        onLeaveBack: once
-          ? undefined
-          : () => {
-              if (mask) gsap.set(targets, { maskImage: mask, webkitMaskImage: mask });
-              tl.reverse();
-            }
-      });
+      let active = true;
+      import('gsap/ScrollTrigger').then(({ ScrollTrigger }) => {
+        if (!active) return;
+        gsap.registerPlugin(ScrollTrigger);
+        ctx.add(() => {
+          const start = `top ${(1 - threshold) * 100}%`;
+
+          if (scrub) {
+            ScrollTrigger.create({
+              trigger: el,
+              scroller,
+              start,
+              end: `top ${Math.max((1 - threshold) * 100 - 45, 5)}%`,
+              scrub: scrub === true ? true : Math.max(Number(scrub) || 0, 0.01),
+              animation: tl
+            });
+            return;
+          }
+
+          ScrollTrigger.create({
+            trigger: el,
+            scroller,
+            start,
+            once,
+            onEnter: () => tl.play(),
+            onLeaveBack: once
+              ? undefined
+              : () => {
+                  if (mask) gsap.set(targets, { maskImage: mask, webkitMaskImage: mask });
+                  tl.reverse();
+                }
+          });
+        });
+      }, () => { if (active) tl.play(); });
+      return () => { active = false; };
     }, el);
 
     return () => ctx.revert();

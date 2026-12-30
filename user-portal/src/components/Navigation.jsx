@@ -9,7 +9,10 @@ const pages = [
   { value: '/guide', label: '使用说明', icon: <><circle cx="12" cy="12" r="9.5" /><path d="M9.3 9a2.75 2.75 0 1 1 4 2.6c-1 .6-1.3 1.2-1.3 2.1m0 3.1v.1" /></> },
 ].map(page => ({ ...page, icon: <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true">{page.icon}</svg> }));
 
-export default function Navigation() {
+const localPages = pages.filter(page => page.value !== '/capture').map(page =>
+  page.value === '/checkin' ? { ...page, label: '查寝提醒' } : page);
+
+export default function Navigation({ local = false }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [{ step, scrolled }, setScroll] = useState({ step: 0, scrolled: false });
@@ -34,7 +37,7 @@ export default function Navigation() {
 
   return (
     <nav className="navigation" aria-label="主导航" data-scrolled={scrolled ? 'true' : 'false'}>
-      <TabBar variant="nav" progress={step / 10} items={pages} value={pathname} onValueChange={path => navigate(path)}
+      <TabBar variant="nav" progress={step / 10} items={local ? localPages : pages} value={pathname} onValueChange={path => navigate(path)}
         aria-label="切换页面" style={{ width: '100%' }} />
     </nav>
   );

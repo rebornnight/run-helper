@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import { animate, m, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 
 import './RubberSegment.css';
 
@@ -358,14 +358,14 @@ export default function RubberSegment({
           {item.label}
         </button>
       ))}
-      <motion.div className="rubber-segment__thumb" aria-hidden="true" style={{ clipPath }}>
+      <m.div className="rubber-segment__thumb" aria-hidden="true" style={{ clipPath }}>
         {list.map(item => (
           <span key={item.value} className="rubber-segment__item rubber-segment__copy">
             {item.icon}
             {item.label}
           </span>
         ))}
-      </motion.div>
+      </m.div>
     </div>
   );
 }

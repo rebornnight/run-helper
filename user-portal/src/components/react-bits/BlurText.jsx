@@ -1,6 +1,6 @@
 'use client';
 
-import { motion, MotionConfig } from 'motion/react';
+import { m, MotionConfig } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 const AXES = {
@@ -345,7 +345,7 @@ const BlurText = ({
       : pieceStyle;
 
     return (
-      <motion.span
+      <m.span
         aria-hidden="true"
         key={piece.key}
         style={style}
@@ -354,7 +354,7 @@ const BlurText = ({
         transition={transition}
       >
         {piece.content}
-      </motion.span>
+      </m.span>
     );
   };
 

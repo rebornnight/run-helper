@@ -43,13 +43,13 @@ const STEPS = [
     ],
   },
   {
-    title: '检查与清理调试记录',
-    subtitle: '识别记录，避免泄露个人信息',
-    description: '以下截图使用演示数据。请勿分享包含登录凭据或个人信息的原始请求。',
+    title: '选择域名并复制 URL',
+    subtitle: 'api2.lptiyu.com',
+    description: <>公开地址为 <span className="select-all break-all">https://api2.lptiyu.com/</span>。请勿分享含有登录信息或个人数据的链接。</>,
     captions: [
-      '在左侧「域名」列表中核对记录来源，图中使用示例域名 example.org。',
-      '检查选中的记录，确认只包含自己需要清理的内容。',
-      '右键打开菜单，选择「删除」移除选中的本地调试记录。',
+      '在左侧选中 api2.lptiyu.com。',
+      '在右侧核对并选中完整地址。',
+      '右键选择「复制 URL」。',
     ],
   },
   {
@@ -113,7 +113,7 @@ function StepSection({ step, index, isActive, onToggle }) {
   );
 }
 
-export default function UserGuide() {
+export default function UserGuide({ local = false }) {
   const [openStep, setOpenStep] = useState(null);
   const toggleStep = (i) => {
     setOpenStep((prev) => (prev === i ? null : i));
@@ -122,7 +122,7 @@ export default function UserGuide() {
   return (
     <div>
       <div>
-        <Title>使用说明</Title>
+        {local ? <h2>网页版图解</h2> : <Title>使用说明</Title>}
         <p className="text-base font-medium text-neutral-500 mt-1">
           点击步骤展开说明，点击图片放大查看。界面为重绘示意，以实际版本为准。
         </p>
@@ -154,7 +154,7 @@ export default function UserGuide() {
             <ul className="list-disc list-inside space-y-1">
               <li>Reqable 为第三方调试工具，与本项目无关联。请勿获取或篡改他人信息。</li>
               <li>请妥善保管本地数据，不要将含有账号或登录信息的截图、配置文件和数据库分享给他人。</li>
-              <li>若不再使用，可在「模拟环境」页面点击「取消授权并删除相关数据」，彻底清除本地配置</li>
+              {!local && <li>若不再使用，可在「模拟环境」页面点击「取消授权并删除相关数据」，彻底清除本地配置</li>}
               <li>本项目仅供学习研究（Flask / 逆向 / 加密协议），请勿用于违反校规或作弊，使用风险自负</li>
             </ul>
           </div>

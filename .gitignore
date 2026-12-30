@@ -13,6 +13,16 @@ venv/
 # 前端
 user-portal/node_modules/
 user-portal/dist/
+user-portal/dist-app/
+user-portal/artifacts/
+user-portal/src-tauri/target/
+user-portal/src-tauri/gen/
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+.env
+.token_cache
 
 # 本地记录（含个人数据，不要提交）
 records_params_cache.json

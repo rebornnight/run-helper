@@ -16,7 +16,7 @@ export default function GuideImages({ step, number }) {
   const focus = useRef([0.5, 0.5]);
   const open = index !== null;
   const count = step.captions.length;
-  const src = i => `/guide/step${number}-${String(i + 1).padStart(2, '0')}.webp`;
+  const src = i => `${import.meta.env.BASE_URL}guide/step${number}-${String(i + 1).padStart(2, '0')}.webp`;
   const ratio = i => number === 1 && (i === 4 || i === 6) ? '3 / 2' : '16 / 9';
 
   const select = i => {

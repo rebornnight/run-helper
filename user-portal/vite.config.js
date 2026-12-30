@@ -8,7 +8,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (id.includes('/components/liquid-glass/')) return 'liquid-glass';
-          if (id.includes('/node_modules/gsap/')) return 'gsap';
+          if (id.endsWith('/node_modules/gsap/index.js')) return 'gsap';
         },
       },
     },
