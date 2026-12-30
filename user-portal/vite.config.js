@@ -17,6 +17,7 @@ export default defineConfig({
     port: 5173,
     hmr: false, // 禁用 HMR：规避 Vite6+Node24 的 WebSocket 关闭帧崩溃（WS_ERR_INVALID_CLOSE_CODE），改代码后手动刷新页面
     proxy: {
+      '/api/checkin': { target: 'http://127.0.0.1:5000', changeOrigin: false },
       '/api': { target: 'http://localhost:5000', changeOrigin: true },
     },
   },

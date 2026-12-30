@@ -45,12 +45,20 @@ def ensure_venv():
 
 def ensure_deps():
     marker = os.path.join(VENV, '.deps_ok')
+    requirements = os.path.join(BASE, 'requirements.txt')
+    with open(requirements, encoding='utf-8') as fh:
+        expected = fh.read()
     if os.path.isfile(marker):
+        with open(marker, encoding='utf-8') as fh:
+            installed = fh.read()
+    else:
+        installed = None
+    if installed == expected:
         say('[2/4] 依赖已就绪')
         return True
     say('[2/4] 正在安装依赖（首次较慢，请耐心等待）...')
     cmd = [VENV_PY, '-m', 'pip', 'install', '-q',
-           '-r', os.path.join(BASE, 'requirements.txt'),
+           '-r', requirements,
            '--disable-pip-version-check']
     try:
         subprocess.check_call(cmd)
@@ -59,7 +67,7 @@ def ensure_deps():
         return False
     try:
         with open(marker, 'w', encoding='utf-8') as fh:
-            fh.write('ok')
+            fh.write(expected)
     except OSError:
         pass
     return True

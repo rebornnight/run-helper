@@ -26,6 +26,7 @@ from flask import Flask, jsonify, request, send_file, send_from_directory
 from werkzeug.security import safe_join
 
 import storage
+from checkin import bp as checkin_bp, start_scheduler
 from config import BASE_DIR, FRONTEND_DIST, HOST, MAX_CONTENT_LENGTH, PORT
 from runner import (
     ROUTES,
@@ -40,6 +41,7 @@ from runner import (
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = MAX_CONTENT_LENGTH
+app.register_blueprint(checkin_bp)
 
 _SUBMIT_LOCK = threading.Lock()
 
@@ -524,6 +526,7 @@ def _serve_frontend(path=''):
 def _bootstrap():
     """初始化本地数据库。"""
     storage.init_db()
+    start_scheduler()
 
 
 if __name__ == '__main__':

@@ -4,6 +4,7 @@ import { TabBar } from './Glass';
 
 const pages = [
   { value: '/runs', label: '跑步记录', icon: <path d="M2 12h5l3-8 4 16 3-8h5" /> },
+  { value: '/checkin', label: '查寝打卡', icon: <><path d="M3 10.5 12 3l9 7.5M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="m9 13 2 2 4-4"/></> },
   { value: '/capture', label: '模拟环境', icon: <><path d="M4 7h3m4 0h9M4 17h9m4 0h3" /><circle cx="9" cy="7" r="2.5" /><circle cx="15" cy="17" r="2.5" /></> },
   { value: '/guide', label: '使用说明', icon: <><circle cx="12" cy="12" r="9.5" /><path d="M9.3 9a2.75 2.75 0 1 1 4 2.6c-1 .6-1.3 1.2-1.3 2.1m0 3.1v.1" /></> },
 ].map(page => ({ ...page, icon: <svg className="line-icon" viewBox="0 0 24 24" aria-hidden="true">{page.icon}</svg> }));

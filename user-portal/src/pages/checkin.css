@@ -1,0 +1,120 @@
+.checkin-page {
+  width: min(100%, 840px);
+  margin: auto;
+  display: grid;
+  gap: 20px;
+}
+.checkin-panel { padding: clamp(22px, 3vw, 32px); min-width: 0; }
+.checkin-page h2, .checkin-actions p {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.checkin-page h2 { color: var(--ink); font-size: 19px; font-weight: 650; }
+.checkin-page h2 .line-icon { width: 22px; height: 22px; }
+.checkin-actions .line-icon { width: 16px; height: 16px; }
+.checkin-note, .checkin-actions p {
+  color: var(--body);
+  font-size: 13px;
+  line-height: 1.7;
+  text-shadow: 0 0 3px var(--page), 0 0 8px var(--page);
+}
+.checkin-protection, .checkin-status small { font-size: 12px; color: var(--muted); }
+.checkin-status small { display: block; margin-top: 3px; }
+.checkin-actions .line-icon { flex-shrink: 0; }
+.checkin-plan { justify-content: space-between; margin-top: 18px; }
+.checkin-plan button, .checkin-buttons { flex-shrink: 0; }
+.checkin-link {
+  color: var(--body);
+  background: var(--tile);
+  border-radius: 20px;
+  font-size: 13px;
+  min-height: 36px;
+  padding-inline: 15px;
+}
+.checkin-link:hover { color: var(--ink); background: var(--hover); }
+.checkin-fields, .checkin-options {
+  display: grid;
+  gap: 24px;
+  margin: 22px 0 24px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.checkin-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.checkin-options { grid-template-columns: minmax(150px, 1fr) minmax(340px, 2fr); }
+.checkin-page .checkin-options { margin-bottom: 0; }
+.checkin-options small { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 6px; }
+.checkin-page input, .checkin-value {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 0 15px;
+  margin-top: 10px;
+  font: inherit;
+  font-weight: 450;
+  font-size: 16px;
+  background: color-mix(in srgb, var(--page) 45%, var(--tile));
+  border: 1px solid var(--line);
+  border-radius: 15px;
+}
+.checkin-value { display: flex; align-items: center; }
+.checkin-page input::placeholder { color: var(--muted); font-size: 14px; }
+.checkin-options input { width: min(100%, 182px); font-size: 20px; }
+.checkin-actions, .checkin-buttons, .checkin-plan { display: flex; align-items: center; gap: 12px; }
+.checkin-actions { justify-content: space-between; border-top: 1px solid var(--line); padding-top: 20px; }
+.checkin-page .action { height: 44px; padding-inline: 22px; font-size: 14px; }
+.checkin-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--body);
+  font-size: 13px;
+  min-height: 42px;
+}
+.checkin-toggle span {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--line);
+  padding: 3px;
+  border-radius: 18px;
+  width: 47px;
+  transition: background .2s;
+}
+.checkin-toggle span::after {
+  content: '';
+  display: block;
+  background: #fff;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #0002;
+  transition: transform .26s var(--easing);
+}
+.checkin-toggle[aria-checked="true"] span { background: var(--ink); }
+.checkin-toggle[aria-checked="true"] span::after { transform: translateX(19px); background: var(--inverse); }
+.checkin-week { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-top: 10px; min-height: 48px; }
+.checkin-week button {
+  width: min(13%, 44px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--tile);
+  color: var(--body);
+}
+.checkin-week button[aria-pressed="true"] { background: var(--ink); color: var(--inverse); }
+.checkin-week button:not(:disabled):hover { opacity: .8; }
+.checkin-page button:disabled, .checkin-options input:disabled { opacity: .52; cursor: default; }
+@media (max-width: 680px) {
+  .checkin-page { gap: 16px; }
+  .checkin-panel { padding: 18px 20px 22px; }
+  .checkin-page h2 { font-size: 17px; }
+  .checkin-fields, .checkin-options { grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 18px 0; }
+  .checkin-page input, .checkin-value { margin-top: 7px; height: 44px; }
+  .checkin-options input { width: 100%; }
+  .checkin-options fieldset { min-width: 0; }
+  .checkin-actions { flex-direction: column; align-items: stretch; padding-top: 14px; }
+  .checkin-actions .action { flex: 1; padding-inline: 10px; }
+  .checkin-plan { margin-top: 12px; }
+  .checkin-week { margin-top: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .checkin-toggle span::after { transition: none; }
+}

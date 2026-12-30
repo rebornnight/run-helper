@@ -2,6 +2,7 @@
 data.db
 data.db-shm
 data.db-wal
+*.checkin.sqlite3*
 *.log
 __pycache__/
 *.py[cod]

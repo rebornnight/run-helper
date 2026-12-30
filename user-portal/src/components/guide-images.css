@@ -1,0 +1,80 @@
+.guide-images { display: grid; gap: 32px; padding-block: 10px; }
+.card-apple > button[aria-expanded="true"],
+.guide-description,
+.guide-instruction { text-shadow: 0 0 3px var(--page), 0 0 8px var(--page); }
+.guide-thumbnail { display: block; width: 100%; text-align: left; cursor: zoom-in; border-radius: 16px; }
+.guide-instruction {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 12px;
+  color: var(--body);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.guide-instruction > span { color: var(--muted); white-space: nowrap; font-size: 13px; }
+.guide-instruction .line-icon { width: 18px; height: 18px; color: var(--muted); align-self: center; }
+.guide-thumbnail img { display: block; width: 100%; height: auto; border-radius: inherit; border: 1px solid var(--line); background: var(--tile); transition: transform .32s var(--easing); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .guide-thumbnail:hover img { transform: scale(1.012); }
+}
+.modal:has(.guide-viewport) { width: min(1220px, 95vw); }
+.modal:has(.guide-viewport) .dialog-inner { max-height: 94dvh; }
+.modal:has(.guide-viewport) .dialog-inner header,
+.modal:has(.guide-viewport) .dialog-inner footer { flex: none; padding: 13px 20px; }
+.guide-viewport {
+  display: flex;
+  container-type: size;
+  height: min(69dvh, 58vw * var(--zoom));
+  transition-property: none;
+  margin-inline: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  cursor: zoom-in;
+  border-radius: 15px;
+  background: var(--tile);
+  user-select: none;
+}
+.guide-viewport[data-zoomed="true"] { touch-action: pan-x pan-y pinch-zoom; cursor: grab; }
+.guide-viewport[data-zoomed="true"]:active { cursor: grabbing; }
+.guide-viewport img {
+  flex: none;
+  margin: auto;
+  width: calc(100% * var(--zoom));
+  width: calc(min(100%, 100cqh * var(--ratio)) * var(--zoom));
+  max-width: none;
+  aspect-ratio: auto var(--ratio);
+  transition-property: none;
+  pointer-events: none;
+}
+.guide-caption { flex: none; margin: 12px 21px 0; overflow: auto; max-height: 12dvh; font-size: 14px; line-height: 1.6; color: var(--body); }
+.guide-controls { width: 100%; display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 550; }
+.guide-controls button {
+  display: grid;
+  place-items: center;
+  padding: 0 9px;
+  height: 38px;
+  min-width: 38px;
+  border-radius: 24px;
+  background: var(--tile);
+}
+.guide-controls button:disabled { opacity: .4; }
+.guide-controls button:not(:disabled):hover { background: var(--hover); }
+.guide-controls span { min-width: 48px; text-align: center; }
+.guide-controls button:nth-of-type(3) { margin-left: auto; }
+@media (max-width: 500px) {
+  .guide-images { gap: 22px; }
+  .guide-instruction { font-size: 14px; gap: 8px; }
+  .guide-thumbnail { border-radius: 12px; }
+  .guide-controls { font-size: 13px; gap: 3px; }
+  .guide-controls button { min-width: min(42px, 12vw); height: 42px; padding: 0 7px; }
+  .modal:has(.guide-viewport) .dialog-inner footer { padding: 12px; }
+  .guide-caption { margin-inline: 14px; }
+}
+@media (max-height: 460px) {
+  .modal:has(.guide-viewport) .dialog-inner header,
+  .modal:has(.guide-viewport) .dialog-inner footer { padding-block: 4px; }
+  .guide-caption { font-size: 12px; margin-top: 5px; }
+}

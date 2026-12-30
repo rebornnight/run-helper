@@ -3,3 +3,6 @@ requests>=2.31,<3
 cryptography>=36,<46
 curl-cffi>=0.7,<1
 oss2>=2.19,<3
+websocket-client>=1.6,<2
+ddddocr>=1.4,<2
+pywin32>=306; sys_platform == "win32" and python_version >= "3.9"

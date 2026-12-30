@@ -1,67 +1,84 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Lens, Title } from './Glass';
+import GuideImages from './GuideImages';
 
 const STEPS = [
   {
     title: '下载安装 Reqable',
-    subtitle: '跨平台调试工具',
-    images: ['/guide/step1-01.png', '/guide/step1-02.png', '/guide/step1-03.png', '/guide/step1-04.png', '/guide/step1-05.jpg', '/guide/step1-06.jpg', '/guide/step1-07.jpg'],
+    subtitle: '下载客户端，完成安装向导',
+    description: <>打开 <a href="https://reqable.com" target="_blank" rel="noopener noreferrer" className="underline">Reqable 官网</a>，根据设备选择安装包。下面以 Windows 为例，文件名可能因版本而异。</>,
     captions: [
-      '点击下载后会跳转到下面的页面，根据自己的电脑系统选择对应的版本下载，由于我的电脑系统为Win11，以下演示以Win系统演示，其它系统的操作方式基本一样',
-      '下载完成之后会弹出如图所示的弹窗，点击文件图标打开文件路径',
-      <>打开文件路径后双击此文件（如果下载的是压缩包需要先解压，不知道怎么解压的可以下载免费的解压软件<a href="https://7-zip.org" target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:text-blue-400 underline">7zip</a>或<a href="https://www.bandisoft.com/bandizip/" target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:text-blue-400 underline">Bandzip</a>进行解压）</>,
-      '双击后会弹出以下安装窗口，第一步先勾选以创建桌面快捷方式，然后点击next',
-      '进入下一页面，可以点击Browse浏览，选择你要下载到的文件路径，建议不要下载到C盘，选择好后点击next',
-      '下一个页面会显示之前选择的文件下载路径和是否创建快捷方式，确认无误后即可点击安装（如果想要改变可以点击back来回退页面以更改选项），安装完成后点击finish',
+      '在官网顶部导航栏选择「下载」。',
+      '在「客户端下载」中找到适合自己系统和架构的版本。图中选择的是 Windows 的 exe 安装包。',
+      '下载完成后，在浏览器下载列表里点击文件夹图标，打开文件所在位置。',
+      '核对下载来源和文件名称，双击安装程序。',
+      '如需更改安装位置，点击「Browse…」选择目录，然后点「Next」。',
+      '需要桌面快捷方式时，勾选「Create a desktop shortcut」，再点「Next」。',
+      '核对安装目录和快捷方式选项，点击「Install」。安装结束后点击「Finish」。',
     ],
-    description: (
-      <>
-        打开 <a href="https://reqable.com" target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:text-blue-400 underline">Reqable 官方网站</a>，根据自己的操作系统下载 Reqable（免费版即可）。下载后按提示完成安装。
-      </>
-    ),
   },
   {
-    title: '安装安全证书',
-    subtitle: '安装根证书到系统',
-    images: ['/guide/step2-01.png', '/guide/step2-02.png', '/guide/step2-03.png', '/guide/step2-04.png', '/guide/step2-05.png'],
+    title: '检查证书状态',
+    subtitle: '辨认安全提示，核对证书来源',
+    description: '查寝提醒不需要安装根证书。仅在自己的授权测试环境中使用网络调试工具。',
     captions: [
-      '之后点击页面左上角的证书',
-      '点击安装根证书到本机',
-      '安装根证书分为自动安装和手动安装两种，这里演示自动安装，点击「现在安装」即可',
-      '点击会弹出系统提示，点击"是"即可',
-      '安装完成后弹出下面这个界面就说明成功了',
+      '在 Reqable 顶部菜单栏找到「证书」。',
+      '选择「查看根证书」，核对证书信息。',
+      '显示「证书未安装」时，说明当前环境尚未信任这张证书。',
+      '遇到系统安全警告，如果不清楚证书的来源和用途，请选「否」。',
+      '「证书已安装」表示当前设备已有这张证书。不再需要时，参照第 5 步清理。',
     ],
-    note: '如果自动安装失败，请手动安装，请自行查看手动安装说明。',
-    description:
-      '安装完成后会自动打开并运行，按照图片中的步骤先点击删除然后暂停即可',
   },
   {
-    title: '获取模拟环境',
-    subtitle: '获取模拟所需数据',
-    images: ['/guide/step3-01.png', '/guide/step3-02.png', '/guide/step3-03.png', '/guide/step3-04.png', '/guide/step3-05.png', '/guide/step3-06.png', '/guide/step3-07.png'],
-    captions: [null, '打开调试后最小化窗口，然后打开微信并登录校园跑绑定的微信账号，点击侧边栏的小程序', '进入小程序的页面后点击校园跑的小程序', '接下来按照以下图片的流程操作即可', null, '登入进来后点击校园乐跑', '进入乐跑页面后点击乐跑记录，进入页面后即可退出'],
-    description: '安装好证书后即可打开Reqable，如果调试记录不是空的就先点击删除再点击调试，如果本来就是空的就直接点击调试',
-    imageMaxHeights: [null, null, null, 500, 500, 500, 500],
+    title: '查看校园跑记录',
+    subtitle: '从微信小程序进入个人记录',
+    captions: [
+      '登录前请先停止网络调试。确认不再需要旧记录后，可用右上角的垃圾桶图标清理。',
+      '打开微信，点击左侧栏的「小程序」图标。',
+      '在「最近使用」里找到学校的体育小程序，也可以通过学校公布的名称搜索。',
+      '核对学校和小程序信息，点击「立即登录」。',
+      '阅读用户协议与隐私政策，由本人决定是否授权。',
+      '进入小程序首页，点击「校园乐跑」。',
+      '点击「乐跑记录」，查看本人已完成的跑步记录。',
+    ],
   },
   {
-    title: '导出请求数据',
-    subtitle: '获取并导出请求信息',
-    images: ['/guide/step4-01.png', '/guide/step4-02.png', '/guide/step4-03.png'],
-    captions: ['完成了上一步的步骤后关闭微信，回到Raqable可以看到多了许多的调试记录，在左边的侧边栏勾选域名api.lptiyu.com(其它的不要勾选），勾选完之后会自动筛选与该域名相关的调试记录', '筛选之后全选右边的调试记录', '右键任意一条，点击复制cURL，复制完成后粘贴到本项目的模拟环境页面里的输入框，然后点击导入配置即可'],
+    title: '检查与清理调试记录',
+    subtitle: '识别记录，避免泄露个人信息',
+    description: '以下截图使用演示数据。请勿分享包含登录凭据或个人信息的原始请求。',
+    captions: [
+      '在左侧「域名」列表中核对记录来源，图中使用示例域名 example.org。',
+      '检查选中的记录，确认只包含自己需要清理的内容。',
+      '右键打开菜单，选择「删除」移除选中的本地调试记录。',
+    ],
   },
   {
     title: '卸载软件与证书',
-    subtitle: '提供卸载说明供用户参考',
-    images: ['/guide/step5-01.png', '/guide/step5-02.png', '/guide/step5-03.jpg', '/guide/step5-04.jpg', '/guide/step5-05.jpg'],
-    captions: ['卸载软件按照当时选择的下载的路径找到Raqable,先单击选中，然后同时按住Shift+Delete即可彻底删除（注意，请在卸载之前确保退出软件运行，直接在托盘找到对应图标右键点击退出即可）', '接下里演示如何卸载证书，先Win+R打开运行面板，输入certmgr.msc,回车或点击确定', '单机选择受信任的根证书颁发机构', '双击右边的证书', '然后找到Raqable开头的证书，先单击选中然后右键点击卸载即可'],
+    subtitle: '移除应用，清理不再使用的证书',
+    captions: [
+      '退出 Reqable，在系统设置的「已安装的应用」中找到它，打开右侧菜单并选择「卸载」。',
+      '若曾安装本机用户证书，按 Win + R，输入 certmgr.msc，再点击「确定」。',
+      '在左侧展开「受信任的根证书颁发机构」。',
+      '双击右侧的「证书」文件夹，查看列表。',
+      '核对名称、颁发者和指纹，只删除确认由自己安装且不再使用的 Reqable CA。不要删除其他系统证书。',
+    ],
   },
 ];
 
 function StepSection({ step, index, isActive, onToggle }) {
+  const heading = useRef(null);
+  useLayoutEffect(() => {
+    if (!isActive) return;
+    // 上一组图片收起后，下一步的标题可能已移到视口上方。
+    const { top, bottom } = heading.current.getBoundingClientRect();
+    if (top < 0 || bottom > window.innerHeight / 2) heading.current.scrollIntoView({ block: 'start' });
+  }, [isActive]);
+
   return (
     <div className="glass card-apple overflow-hidden mb-5" data-glass-host="">
       {!isActive && <Lens />}
       <button
+        ref={heading}
         aria-expanded={isActive}
         onClick={() => onToggle(index)}
         className="w-full flex items-center gap-4 px-6 py-5 text-left hover:bg-neutral-50/50 transition"
@@ -87,32 +104,9 @@ function StepSection({ step, index, isActive, onToggle }) {
       <div hidden={!isActive} className="overflow-hidden">
         <div className="px-6 pb-6 pt-2 border-t border-neutral-100">
           {step.description && (
-            <p className="text-base font-medium text-neutral-700 leading-relaxed mb-5">{step.description}</p>
+            <p className="guide-description text-base font-medium text-neutral-700 leading-relaxed mb-5">{step.description}</p>
           )}
-          {step.images.length > 0 && (
-            <div className="grid gap-4">
-              {step.images.map((src, i) => (
-                <div key={i}>
-                  {step.captions?.[i] && (
-                    <p className="mb-2 text-base font-medium text-neutral-600 leading-relaxed px-1">
-                      {step.captions[i]}
-                    </p>
-                  )}
-                  <div className="rounded-xl overflow-hidden border border-neutral-100 bg-neutral-50" style={step.imageMaxHeights?.[i] != null ? { maxHeight: step.imageMaxHeights[i], height: step.imageMaxHeights[i] } : undefined}>
-                    <img
-                      src={src}
-                      alt={`${step.title} - 图 ${i + 1}`}
-                      className={`w-full ${step.imageMaxHeights?.[i] != null ? 'h-full object-contain' : 'h-auto'}`}
-                      loading="lazy"
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {step.note && (
-            <p className="mt-4 text-base font-medium text-neutral-600 leading-relaxed px-1">{step.note}</p>
-          )}
+          {isActive && <GuideImages step={step} number={index + 1} />}
         </div>
       </div>
     </div>
@@ -130,7 +124,7 @@ export default function UserGuide() {
       <div>
         <Title>使用说明</Title>
         <p className="text-base font-medium text-neutral-500 mt-1">
-          从零开始配置模拟跑步环境，共 5 个步骤
+          点击步骤展开说明，点击图片放大查看。界面为重绘示意，以实际版本为准。
         </p>
       </div>
 
@@ -158,8 +152,8 @@ export default function UserGuide() {
           <div className="text-base font-medium text-neutral-700 leading-relaxed">
             <p className="font-semibold text-neutral-900 mb-1">注意事项</p>
             <ul className="list-disc list-inside space-y-1">
-              <li>Reqable 为第三方调试工具，与本项目无关联；请勿用它获取、篡改他人信息，否则自行承担法律责任</li>
-              <li>本项目只在本机运行：导入的配置仅保存在本地 data.db，token 加密存储，不会上传到任何服务器</li>
+              <li>Reqable 为第三方调试工具，与本项目无关联。请勿获取或篡改他人信息。</li>
+              <li>请妥善保管本地数据，不要将含有账号或登录信息的截图、配置文件和数据库分享给他人。</li>
               <li>若不再使用，可在「模拟环境」页面点击「取消授权并删除相关数据」，彻底清除本地配置</li>
               <li>本项目仅供学习研究（Flask / 逆向 / 加密协议），请勿用于违反校规或作弊，使用风险自负</li>
             </ul>

@@ -2451,9 +2451,7 @@ function createEngine(): GlassEngine | null {
     gl.compileShader(s)
     return s
   }
-  // 无法异步查询编译进度时保留现有的 CSS 玻璃，避免同步链接阻塞整个页面。
   const beside = gl.getExtension('KHR_parallel_shader_compile')
-  if (!beside) return null
   const vs = compile(gl.VERTEX_SHADER, VERTEX)
   if (!vs) return null
   // The one triangle every program draws is read from the same place (bound by name as each is linked).
@@ -2710,7 +2708,7 @@ function createEngine(): GlassEngine | null {
     const m = mixerOf()
     if (!m || m.sure) return !!m
     if (!compiled(m.program)) return false
-    if (gl.getProgramParameter(m.program, gl.LINK_STATUS)) {
+    if (linked(m.program)) {
       gl.useProgram(m.program)
       gl.uniform1i(gl.getUniformLocation(m.program, 'uWas'), 4)
       gl.uniform1i(gl.getUniformLocation(m.program, 'uNext'), 5)
@@ -2883,15 +2881,36 @@ function createEngine(): GlassEngine | null {
     programs.set(parts, p)
     return p
   }
-  /** Poll without forcing a synchronous link. */
-  const compiled = (program: WebGLProgram) => !!gl.getProgramParameter(program, beside.COMPLETION_STATUS_KHR)
+  // 没有并行编译扩展时，过早查询 LINK_STATUS 会阻塞首屏。先让驱动编译
+  // 首批程序，期间保留 CSS 外观；随后每次空闲只检查一个，并缓存成功和失败。
+  const checkAfter = beside ? 0 : performance.now() + 2500
+  const links = new WeakMap<WebGLProgram, boolean>()
+  let checking = false
+  const compiled = (program: WebGLProgram) => {
+    if (beside) return !!gl.getProgramParameter(program, beside.COMPLETION_STATUS_KHR)
+    if (links.has(program)) return true
+    if (checking) return false
+    checking = true
+    const check = () => {
+      checking = false
+      if (dead || gl.isContextLost()) return
+      links.set(program, !!gl.getProgramParameter(program, gl.LINK_STATUS))
+      wake()
+    }
+    window.setTimeout(() => {
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(check, { timeout: 250 })
+      else check()
+    }, Math.max(16, checkAfter - performance.now()))
+    return false
+  }
+  const linked = (program: WebGLProgram) => beside ? gl.getProgramParameter(program, gl.LINK_STATUS) : links.get(program)
   const finished = (p: Program) => p.ready !== undefined || compiled(p.started)
   /** Bind a finished program and assign its texture units once. */
   const take = (p: Program) => {
     if (p.ready !== undefined) return p.ready
     // A shader's own status is asked for only when linking fails: every such question waits for
     // the GPU, and a program that linked has answered it.
-    if (!gl.getProgramParameter(p.started, gl.LINK_STATUS)) {
+    if (!linked(p.started)) {
       if (!gl.isContextLost()) console.warn('[liquid-glass] shader failed to compile', [vs, p.shader].map((it) => gl.getShaderInfoLog(it)).join(' '))
       return (p.ready = null)
     }
@@ -4753,7 +4772,7 @@ function createEngine(): GlassEngine | null {
     }
     // A fade of the surroundings asks for the next frame and for nothing else: it is no motion on
     // the page, and no picture waits for it to end.
-    if (turning.size || waiting) wake()
+    if (turning.size || (waiting && !checking)) wake()
     if (!raf) tidyLater()
     // The glass that everything else waited for has been let go, or has gone out of sight.
     const holds = early.size > 0 && holding()
@@ -5220,7 +5239,7 @@ export const settled = (canvas: HTMLCanvasElement) => {
   return canvas
 }
 
-/** Use CSS glass if WebGL2 or asynchronous shader status checks are unavailable. */
+/** Use CSS glass if the WebGL2 engine cannot start. */
 export function getGlassEngine(): GlassEngine | null {
   if (typeof window === 'undefined') return null
   if (engine === undefined) engine = createEngine()

@@ -398,6 +398,16 @@ curl -X POST http://127.0.0.1:5000/api/submit -H "Content-Type: application/json
 
 ---
 
+### 4.6 查寝打卡（Windows 本机）
+
+在 Windows 上使用 Python 3.9 或更高版本，安装 **Chrome 或 Chromium**（不依赖 Edge，也不再用 playwright）。通过 `start.bat` 启动，打开 [查寝打卡](http://127.0.0.1:5000/checkin)。账号和密码由当前 Windows 用户的 DPAPI 加密，单独存入 `<DB_PATH>.checkin.sqlite3`。保存账号仅确认本机存储成功，登录时才由学校核验。
+
+实现方式：账号密码走 uaaap/idm 统一认证（验证码由 ddddocr 自动识别）拿到学工平台 ticket，再用本机 Chrome 无头模式（不弹窗口）打开学工平台，在页面上下文里调用 `swmcqdkappswu` 查寝接口（`getKqInfo.do` / `addKqInfo.do`）。学工平台有 WAF，必须在真实浏览器里请求；打卡地点和经纬度取自接口返回的 `DD_LIST`，不需要手动授权定位。
+
+选择「立即打卡」，或设置北京时间、重复日期并打开「定时打卡」。修改计划后点「保存设置」。关闭网页后，保持电脑唤醒、Windows 桌面已登录、本地服务运行。错过计划时间超过 5 分钟不补执行。清除账号会一并清除计划。
+
+若学校限制访问或页面未确认结果，请以校方记录为准。查寝功能仅限本机，局域网设备无法设置或执行。
+
 ## 五、部署
 
 > 本项目设计为**本地单用户工具**。以下部署方式仅用于「同一局域网内自己访问」或「自己的服务器自用」。
@@ -752,7 +762,7 @@ pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 
 ### Q6：数据存在哪里？怎么彻底清除？
 
-全部在本机 `data.db`（SQLite）。
+跑步数据默认在本机 `data.db`（SQLite）。查寝账号、计划和最近一次执行结果单独保存在 `data.db.checkin.sqlite3`。要移除查寝数据，请先在查寝打卡页点「清除账号」。自定义 `DB_PATH` 时，查寝数据库使用对应路径加上 `.checkin.sqlite3` 后缀。
 
 删除文件即可恢复出厂状态：
 

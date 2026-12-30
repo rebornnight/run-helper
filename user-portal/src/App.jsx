@@ -7,6 +7,7 @@ import { DarkMode, LiveBackdrop } from './components/Glass';
 import DashboardLayout from './layouts/DashboardLayout';
 
 const RunsPage = lazy(() => import('./pages/RunsPage'));
+const CheckinPage = lazy(() => import('./pages/CheckinPage'));
 const CapturePage = lazy(() => import('./pages/CapturePage'));
 const GuidePage = lazy(() => import('./pages/GuidePage'));
 
@@ -42,6 +43,7 @@ export default function App() {
             <>
               <Suspense fallback={<main className="content glass page-loading" role="status">正在加载…</main>}>
                 <Routes>
+                  <Route path="checkin" element={<CheckinPage />} />
                   <Route element={<DashboardLayout />}>
                     <Route path="runs" element={<RunsPage />} />
                     <Route path="capture" element={<CapturePage />} />

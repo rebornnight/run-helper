@@ -180,6 +180,7 @@ body :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .top-bar button:active:not(:disabled) { transform: none; }
 .top-bar .modes [role="tablist"] { height: 56px; }
 .top-bar .modes [role="tab"] { font-size: 11px; line-height: 14px; gap: 2px; }
+.top-bar .modes [data-glass-pointed] [role="tab"]:focus-visible { outline: none; }
 .top-bar .modes [role="tab"] > span[aria-hidden] { width: 18px; height: 18px; }
 
 .page-title {
